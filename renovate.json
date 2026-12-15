@@ -1,4 +1,17 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [ "local>cicd/renovate" ]
+  "extends": [ "local>cicd/renovate" ],
+  "packageRules": [
+    {
+      "description": "Android/Kotlin bumps can break the build: open a PR and merge only when CI is green",
+      "matchManagers": [ "gradle", "gradle-wrapper" ],
+      "automergeType": "pr",
+      "ignoreTests": false
+    },
+    {
+      "description": "AGP and Kotlin move the whole toolchain; keep their updates together",
+      "matchPackageNames": [ "com.android.application", "org.jetbrains.kotlin.**", "org.jlleitschuh.gradle.ktlint" ],
+      "groupName": "android toolchain"
+    }
+  ]
 }
