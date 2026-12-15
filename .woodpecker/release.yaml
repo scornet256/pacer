@@ -21,19 +21,18 @@ steps:
     commands:
       - "echo \"$${PACER_KEYSTORE_B64}\" | base64 -d > \"$${PACER_KEYSTORE_FILE}\""
       - "./gradlew --no-daemon ktlintCheck lintRelease assembleRelease"
-      - "mkdir -p dist"
-      - "cp app/build/outputs/apk/release/pacer-*-release.apk \"dist/pacer-${CI_COMMIT_TAG#v}.apk\""
-      - "$${ANDROID_HOME}/build-tools/36.0.0/apksigner verify --print-certs \"dist/pacer-${CI_COMMIT_TAG#v}.apk\""
+      - "mkdir -p out"
+      - "cp app/build/outputs/apk/release/pacer-*-release.apk \"out/pacer-${CI_COMMIT_TAG#v}.apk\""
+      - "$${ANDROID_HOME}/build-tools/36.0.0/apksigner verify --print-certs \"out/pacer-${CI_COMMIT_TAG#v}.apk\""
 
-  # attach the apk to a forgejo release
+  # forgejo release with the apk and a changelog from the conventional commits
   - name: "release"
-    # renovate: datasource=docker depName=docker.io/woodpeckerci/plugin-release
-    image: "cr.simoncor.net/dockerhub/woodpeckerci/plugin-release:1.0.0"
+    # renovate: datasource=docker depName=docker.io/goreleaser/goreleaser
+    image: "cr.simoncor.net/dockerhub/goreleaser/goreleaser:v2.20.3"
     depends_on:
       - "build"
-    settings:
-      api_key:
-        from_secret: "pacer_forgejo_token"
-      files:
-        - "dist/*.apk"
-      title: "${CI_COMMIT_TAG}"
+    environment:
+      GITEA_TOKEN:
+        from_secret: "goreleaser_forgejo_token"
+    commands:
+      - "goreleaser release --clean"

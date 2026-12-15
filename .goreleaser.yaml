@@ -1,0 +1,34 @@
+---
+version: 2
+
+# the apk is built by gradle in the previous step; goreleaser only publishes it
+builds:
+  - skip: true
+
+# release information
+release:
+  name_template: "Pacer {{ .Version }}"
+  extra_files:
+    - glob: "out/*.apk"
+
+# changelog
+changelog:
+  use: "git"
+  sort: "desc"
+  groups:
+    - title: "🚀 Features"
+      regexp: "^feat"
+    - title: "🐛 Bug Fixes"
+      regexp: "^fix"
+    - title: "🛠️ Maintenance"
+      regexp: "^(chore|refactor|build)"
+    - title: "🦾 Automation"
+      regexp: "^ci"
+    - title: "📖 Documentation"
+      regexp: "^docs"
+
+# gitea/forgejo
+gitea_urls:
+  api: "https://git.simoncor.net/api/v1"
+  download: "https://git.simoncor.net"
+  skip_tls_verify: false
