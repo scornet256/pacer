@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# Run ./gradlew inside the Android SDK image, so no local JDK or SDK is needed.
+# Usage: tools/gradle-docker assembleDebug
+set -eu
+image="cr.simoncor.net/ghcr/cirruslabs/android-sdk:36"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/pacer-gradle"
+mkdir -p "$cache"
+exec docker run --rm \
+  -u "$(id -u):$(id -g)" \
+  -e GRADLE_USER_HOME=/cache \
+  -e ANDROID_USER_HOME=/cache/android \
+  -e HOME=/cache/home \
+  -v "$cache:/cache" \
+  -v "$(cd "$(dirname "$0")/.." && pwd):/src" \
+  -w /src \
+  "$image" ./gradlew --no-daemon "$@"

@@ -1,0 +1,39 @@
+---
+when:
+  - event: "tag"
+    ref: "refs/tags/v*"
+
+steps:
+
+  # signed release apk, version from the tag; $$ escapes runtime vars from woodpecker substitution
+  - name: "build"
+    # renovate: datasource=docker depName=ghcr.io/cirruslabs/android-sdk
+    image: "cr.simoncor.net/ghcr/cirruslabs/android-sdk:36"
+    environment:
+      PACER_KEYSTORE_B64:
+        from_secret: "pacer_keystore_b64"
+      PACER_KEYSTORE_PASSWORD:
+        from_secret: "pacer_keystore_password"
+      PACER_KEY_PASSWORD:
+        from_secret: "pacer_keystore_password"
+      PACER_KEY_ALIAS: "pacer"
+      PACER_KEYSTORE_FILE: "/tmp/pacer-release.p12"
+    commands:
+      - "echo \"$${PACER_KEYSTORE_B64}\" | base64 -d > \"$${PACER_KEYSTORE_FILE}\""
+      - "./gradlew --no-daemon ktlintCheck lintRelease assembleRelease"
+      - "mkdir -p dist"
+      - "cp app/build/outputs/apk/release/pacer-*-release.apk \"dist/pacer-${CI_COMMIT_TAG#v}.apk\""
+      - "$${ANDROID_HOME}/build-tools/36.0.0/apksigner verify --print-certs \"dist/pacer-${CI_COMMIT_TAG#v}.apk\""
+
+  # attach the apk to a forgejo release
+  - name: "release"
+    # renovate: datasource=docker depName=docker.io/woodpeckerci/plugin-release
+    image: "cr.simoncor.net/dockerhub/woodpeckerci/plugin-release:1.0.0"
+    depends_on:
+      - "build"
+    settings:
+      api_key:
+        from_secret: "pacer_forgejo_token"
+      files:
+        - "dist/*.apk"
+      title: "${CI_COMMIT_TAG}"

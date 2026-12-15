@@ -1,0 +1,60 @@
+#!/usr/bin/env sh
+# Headless Android 16 emulator in Docker, sized like the Motorola Edge 70 (1220x2712).
+# Usage: tools/emulator start | stop | adb <args...>
+set -eu
+image="cr.simoncor.net/ghcr/cirruslabs/android-sdk:36"
+sdk="${XDG_CACHE_HOME:-$HOME/.cache}/pacer-sdk"
+name="pacer-emu"
+run() { docker exec -e ANDROID_HOME=/sdk -e ANDROID_AVD_HOME=/sdk/avd "$name" "$@"; }
+
+case "${1:-}" in
+  start)
+    docker run -d --rm --name "$name" --device /dev/kvm \
+      -e ANDROID_HOME=/sdk -e ANDROID_SDK_ROOT=/sdk -e ANDROID_AVD_HOME=/sdk/avd \
+      -v "$sdk:/sdk" -v "$(cd "$(dirname "$0")/.." && pwd):/src" \
+      "$image" sleep infinity >/dev/null
+    if [ ! -f "$sdk/avd/edge70.avd/config.ini" ]; then
+      mkdir -p "$sdk/avd/edge70.avd"
+      printf 'avd.ini.encoding=UTF-8\npath=/sdk/avd/edge70.avd\ntarget=android-36\n' >"$sdk/avd/edge70.ini"
+      cat >"$sdk/avd/edge70.avd/config.ini" <<'INI'
+AvdId=edge70
+avd.ini.displayname=Edge 70
+abi.type=x86_64
+hw.cpu.arch=x86_64
+hw.cpu.ncore=4
+hw.ramSize=4096
+disk.dataPartition.size=6G
+image.sysdir.1=system-images/android-36/google_apis/x86_64/
+tag.id=google_apis
+hw.lcd.width=1220
+hw.lcd.height=2712
+hw.lcd.density=440
+hw.keyboard=yes
+hw.gps=yes
+hw.sensors.orientation=yes
+hw.accelerometer=yes
+hw.gpu.enabled=yes
+hw.gpu.mode=swiftshader_indirect
+INI
+    fi
+    docker exec -d -e ANDROID_HOME=/sdk -e ANDROID_SDK_ROOT=/sdk -e ANDROID_AVD_HOME=/sdk/avd "$name" sh -c \
+      '/sdk/emulator/emulator -avd edge70 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
+        -no-snapshot-save >/tmp/emulator.log 2>&1'
+    run /sdk/platform-tools/adb wait-for-device
+    until [ "$(run /sdk/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+      sleep 2
+    done
+    echo "booted"
+    ;;
+  stop)
+    docker stop "$name" >/dev/null
+    ;;
+  adb)
+    shift
+    run /sdk/platform-tools/adb "$@"
+    ;;
+  *)
+    echo "usage: $0 start | stop | adb <args...>" >&2
+    exit 2
+    ;;
+esac

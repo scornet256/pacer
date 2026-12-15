@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pacer</string>
+    <string name="tab_run">Run</string>
+    <string name="tab_history">History</string>
+    <string name="tab_coach">Coach</string>
+    <string name="run_placeholder">Ready when you are</string>
+    <string name="history_empty">No runs yet</string>
+    <string name="history_empty_hint">Your runs show up here after the first one.</string>
+    <string name="coach_empty">Nothing to coach yet</string>
+    <string name="coach_empty_hint">Suggestions start after a few runs.</string>
+    <string name="sensors_title">Sensors on this phone</string>
+    <string name="sensor_present">yes</string>
+    <string name="sensor_missing">no</string>
+    <string name="start_run">Start</string>
+</resources>

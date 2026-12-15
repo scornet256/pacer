@@ -40,7 +40,7 @@ means for the plan:
 | Lock screen | Ongoing notification with live stats and Pause/Resume/Stop actions; Android 16 Live Update (`ProgressStyle`, promoted ongoing) where available | The official way to show a live activity on the lock screen |
 | DI / state | Hilt, ViewModel + StateFlow, Coroutines | Standard, testable |
 | Settings | DataStore | Units (metric default, imperial optional), auto-pause sensitivity, coach goals |
-| Build / CI | Gradle (Kotlin DSL, version catalog), Woodpecker: gitleaks, ktlint, detekt, Android lint, unit tests, debug APK | Same pipeline style as the other repos |
+| Build / CI | Gradle (Kotlin DSL, version catalog), Woodpecker: gitleaks, markdownlint, ktlint, Android lint (warnings are errors), unit tests, signed APK on a tag | Same pipeline style as the other repos |
 | Distribution | A signed APK, installed by hand; no Play Store | See Delivery |
 
 ### Permissions
@@ -218,10 +218,10 @@ No heart rate: there is no wearable, so coaching relies only on pace, splits, ca
 
 Each phase ends with something you can install and use.
 
-### Phase 0: skeleton (1-2 evenings)
+### Phase 0: skeleton (done 2026-12-15, v0.1.0)
 
 - Gradle project, Compose, M3 theme with dynamic colour, the floating bottom bar with three empty tabs.
-- Woodpecker pipeline: gitleaks, ktlint, detekt, Android lint, unit tests; signed release APK on a tag, attached
+- Woodpecker pipeline: gitleaks, markdownlint, ktlint, Android lint, unit tests; signed release APK on a tag, attached
   to a Forgejo release.
 - Release keystore created and stored in Vaultwarden and in Woodpecker secrets.
 - **Check:** tag `v0.1.0`, download the APK on the Edge 70, install it by hand, open the three tabs.

@@ -22,3 +22,12 @@ steps:
       - "gitleaks"
     commands:
       - "markdownlint-cli2 --config .markdownlint-cli2.jsonc"
+
+  # ktlint, android lint, unit tests and a debug build
+  - name: "android"
+    # renovate: datasource=docker depName=ghcr.io/cirruslabs/android-sdk
+    image: "cr.simoncor.net/ghcr/cirruslabs/android-sdk:36"
+    depends_on:
+      - "gitleaks"
+    commands:
+      - "./gradlew --no-daemon ktlintCheck lintDebug testDebugUnitTest assembleDebug"

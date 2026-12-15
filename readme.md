@@ -22,9 +22,15 @@ adb install -r pacer-X.Y.Z.apk
 
 ## Build
 
+No local JDK or Android SDK is needed; everything runs in the Android SDK image through Docker:
+
 ```sh
-./gradlew assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
+tools/gradle-docker ktlintCheck lintDebug assembleDebug   # lint + debug APK
+tools/emulator start                                       # headless Android 16 emulator, Edge 70 screen size
+tools/emulator adb install -r /src/app/build/outputs/apk/debug/pacer-0.0.0-dev-debug.apk
+tools/emulator adb exec-out screencap -p > screen.png
+tools/emulator stop
 ```
 
-Needs JDK 21 and the Android SDK (API 36). Minimum Android version: 10 (API 29).
+A tag `vX.Y.Z` builds the signed release APK in Woodpecker and attaches it to a release. Minimum Android
+version: 10 (API 29), target 16 (API 36).
