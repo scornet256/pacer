@@ -17,6 +17,7 @@ data class RunDocument(
     val endTime: String,
     val name: String? = null,
     val demo: Boolean = false,
+    val schedule: String? = null,
     val summary: Summary,
     val segments: List<SegmentDoc>,
     val track: Track,
@@ -71,6 +72,7 @@ data class RunDocument(
                 endTime = iso(run.endTime),
                 name = run.name,
                 demo = run.isDemo,
+                schedule = run.schedule,
                 summary = Summary(
                     distanceM = run.totalDistanceM,
                     runDistanceM = run.runDistanceM,

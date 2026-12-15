@@ -1,0 +1,139 @@
+package net.simoncor.pacer
+
+import net.simoncor.pacer.domain.BlockType
+import net.simoncor.pacer.domain.Cue
+import net.simoncor.pacer.domain.Geo
+import net.simoncor.pacer.domain.LatLon
+import net.simoncor.pacer.domain.Schedule
+import net.simoncor.pacer.domain.ScheduleClock
+import net.simoncor.pacer.domain.SegmentType
+import net.simoncor.pacer.tracking.Fix
+import net.simoncor.pacer.tracking.RunTracker
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TrackingTest {
+    private val sevenByThree = Schedule("t", repeats = 7, runSeconds = 210, walkSeconds = 90)
+
+    @Test
+    fun scheduleBlocksAndLabel() {
+        val blocks = sevenByThree.blocks
+        assertEquals(13, blocks.size)
+        assertEquals(7 * 210 + 6 * 90, sevenByThree.totalSeconds)
+        assertEquals("7 × 3:30 / 1:30", sevenByThree.label)
+        assertEquals("30:00", Schedule("c", 1, 1800, 0).label)
+        val warm = Schedule("w", 2, 60, 30, warmupSeconds = 300, cooldownSeconds = 120)
+        assertEquals(
+            listOf(BlockType.WARMUP, BlockType.RUN, BlockType.WALK, BlockType.RUN, BlockType.COOLDOWN),
+            warm.blocks.map {
+                it.type
+            },
+        )
+    }
+
+    @Test
+    fun schedulePosition() {
+        val p = ScheduleClock.at(sevenByThree, 250_000)!!
+        assertEquals(BlockType.WALK, p.block.type)
+        assertEquals(1, p.block.number)
+        assertEquals(50_000, p.remainingMs)
+        assertEquals(BlockType.RUN, p.next!!.type)
+        assertNull(ScheduleClock.at(sevenByThree, sevenByThree.totalSeconds * 1000L))
+    }
+
+    @Test
+    fun cuesAtChangesWithTicks() {
+        assertEquals(listOf(Cue.RUN), ScheduleClock.cues(sevenByThree, -1, 0))
+        assertEquals(listOf(Cue.TICK, Cue.TICK, Cue.TICK, Cue.WALK), ScheduleClock.cues(sevenByThree, 206_500, 210_000))
+        assertEquals(emptyList<Cue>(), ScheduleClock.cues(sevenByThree, 100_000, 200_000))
+        val end = sevenByThree.totalSeconds * 1000L
+        assertEquals(listOf(Cue.DONE), ScheduleClock.cues(sevenByThree, end - 500, end))
+    }
+
+    /** Moves east along a line at the given speeds, one fix per second. */
+    private fun feed(tracker: RunTracker, start: Long, speeds: List<Double>, from: LatLon): LatLon {
+        var p = from
+        speeds.forEachIndexed { i, v ->
+            p = Geo.offset(p, 0.0, v)
+            val t = start + (i + 1) * 1000L
+            tracker.onFix(Fix(t, p, 4f, v.toFloat()))
+            tracker.tick(t)
+        }
+        return p
+    }
+
+    @Test
+    fun autoBreakFromSpeedIsDatedBack() {
+        val t0 = 1_000_000L
+        val tracker = RunTracker(startTime = t0)
+        var at = feed(tracker, t0, List(120) { 3.0 }, LatLon(52.3, 4.65))
+        at = feed(tracker, t0 + 120_000, List(60) { 1.3 }, at)
+        feed(tracker, t0 + 180_000, List(120) { 3.0 }, at)
+        val run = tracker.finish(t0 + 300_000, null)
+        assertEquals(
+            run.segments.toString(),
+            listOf(SegmentType.RUN, SegmentType.WALK, SegmentType.RUN),
+            run.segments.map { it.type },
+        )
+        // The walk starts within a few seconds of the real change, not 5 s later.
+        assertTrue(run.segments[1].startTime - (t0 + 120_000) in 0..3_000)
+        assertEquals(360.0 + 78.0 + 360.0, run.totalDistanceM, 10.0)
+        assertEquals(78.0, run.walkDistanceM, 8.0)
+    }
+
+    @Test
+    fun standingStillAddsNoDistance() {
+        val t0 = 0L
+        val tracker = RunTracker(startTime = t0)
+        val here = LatLon(52.3, 4.65)
+        // GPS wandering by up to 2 m around one spot for two minutes.
+        for (i in 1..120) {
+            val p = Geo.offset(here, (i % 5 - 2).toDouble(), ((i * 7) % 5 - 2).toDouble())
+            tracker.onFix(Fix(i * 1000L, p, 6f, 0.2f))
+            tracker.tick(i * 1000L)
+        }
+        assertTrue("distance ${tracker.distanceM}", tracker.distanceM < 10)
+        assertEquals(SegmentType.STAND, tracker.state)
+    }
+
+    @Test
+    fun manualBreakHoldsUntilResume() {
+        val t0 = 0L
+        val tracker = RunTracker(startTime = t0)
+        var at = feed(tracker, t0, List(30) { 3.0 }, LatLon(52.3, 4.65))
+        tracker.toggleBreak(30_000)
+        // Still running fast during a manual break: no automatic resume.
+        at = feed(tracker, 30_000, List(20) { 3.0 }, at)
+        assertEquals(SegmentType.WALK, tracker.state)
+        tracker.toggleBreak(50_000)
+        feed(tracker, 50_000, List(30) { 3.0 }, at)
+        val run = tracker.finish(80_000, "x")
+        assertEquals(listOf(SegmentType.RUN, SegmentType.WALK, SegmentType.RUN), run.segments.map { it.type })
+        assertTrue(run.segments.none { it.auto })
+        assertEquals("x", run.schedule)
+    }
+
+    @Test
+    fun badFixesAreDropped() {
+        val tracker = RunTracker(startTime = 0)
+        val a = LatLon(52.3, 4.65)
+        tracker.onFix(Fix(1000, a, 5f))
+        assertTrue(!tracker.onFix(Fix(2000, Geo.offset(a, 0.0, 3.0), 60f)))
+        assertTrue(!tracker.onFix(Fix(3000, Geo.offset(a, 0.0, 200.0), 5f)))
+        assertTrue(tracker.onFix(Fix(4000, Geo.offset(a, 0.0, 9.0), 5f)))
+        assertEquals(9.0, tracker.distanceM, 0.5)
+    }
+
+    @Test
+    fun checkpointRestoresTheRun() {
+        val tracker = RunTracker(startTime = 0)
+        feed(tracker, 0, List(90) { 3.0 }, LatLon(52.3, 4.65))
+        val restored = tracker.checkpoint(90_000, "7 × 3:30 / 1:30").toRun()
+        val direct = tracker.finish(90_000, "7 × 3:30 / 1:30")
+        assertEquals(direct.totalDistanceM, restored.totalDistanceM, 0.01)
+        assertEquals(direct.points.size, restored.points.size)
+        assertEquals(direct.id, restored.id)
+    }
+}

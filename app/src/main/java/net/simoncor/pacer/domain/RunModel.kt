@@ -32,11 +32,14 @@ data class RecordedRun(
     val points: List<TrackPoint>,
     val segments: List<Segment>,
     val isDemo: Boolean = false,
+    /** The schedule's label when the run followed one, e.g. "7 × 3:30 / 1:30". */
+    val schedule: String? = null,
 ) {
     val runDistanceM: Double get() = segments.filter { it.type == SegmentType.RUN }.sumOf { it.distanceM }
     val walkDistanceM: Double get() = segments.filter { it.type == SegmentType.WALK }.sumOf { it.distanceM }
     val movingTimeMs: Long get() = segments.filter { it.type == SegmentType.RUN }.sumOf { it.durationMs }
     val breakTimeMs: Long get() = segments.filter { it.type != SegmentType.RUN }.sumOf { it.durationMs }
+    val totalDistanceM: Double get() = segments.sumOf { it.distanceM }
 }
 
 data class Split(val number: Int, val distanceM: Double, val durationMs: Long)

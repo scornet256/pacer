@@ -1,5 +1,9 @@
 package net.simoncor.pacer.domain
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToLong
 
 enum class Units { METRIC, IMPERIAL }
@@ -7,7 +11,11 @@ enum class Units { METRIC, IMPERIAL }
 enum class SpeedDisplay { PACE, SPEED }
 
 /** Formats distances, durations and pace for the chosen unit system. */
-data class Formatter(val units: Units = Units.METRIC, val speedDisplay: SpeedDisplay = SpeedDisplay.PACE) {
+data class Formatter(
+    val units: Units = Units.METRIC,
+    val speedDisplay: SpeedDisplay = SpeedDisplay.PACE,
+    val use24h: Boolean = true,
+) {
     private val unitM: Double get() = if (units == Units.METRIC) 1000.0 else 1609.344
     val distanceUnit: String get() = if (units == Units.METRIC) "km" else "mi"
 
@@ -24,6 +32,14 @@ data class Formatter(val units: Units = Units.METRIC, val speedDisplay: SpeedDis
             "%.1f %s".format(perHour, if (units == Units.METRIC) "km/h" else "mph")
         }
     }
+
+    /** Time of day, 18:30 or 6:30 PM. */
+    fun timeOfDay(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+        DateTimeFormatter.ofPattern(if (use24h) "HH:mm" else "h:mm a", Locale.getDefault())
+            .format(Instant.ofEpochMilli(millis).atZone(zone))
+
+    /** Speed in metres per second as pace or speed. */
+    fun speed(mps: Double?): String = if (mps == null || mps < 0.3) "–" else pace(mps * 1000, 1000_000)
 
     companion object {
         /** 42:17 or 1:02:17. */

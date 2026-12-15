@@ -66,7 +66,7 @@ fun PacerApp() {
                 label = "tab",
             ) { current ->
                 when (current) {
-                    Tab.RUN -> RunScreen()
+                    Tab.RUN -> RunScreen(onOpenRun = { openRunId = it })
                     Tab.HISTORY -> HistoryScreen(onOpenRun = { openRunId = it })
                     Tab.COACH -> CoachScreen()
                     Tab.SETTINGS -> SettingsScreen()

@@ -25,6 +25,8 @@ data class RunEntity(
     val updatedAt: Long,
     /** Demo runs stay LOCAL; recorded runs start PENDING until a server has them. */
     val syncState: String = SyncState.LOCAL.name,
+    /** Label of the schedule the run followed, if any. Added in database version 2. */
+    val schedule: String? = null,
 ) {
     val totalDistanceM: Double get() = runDistanceM + walkDistanceM
     val durationMs: Long get() = endTime - startTime

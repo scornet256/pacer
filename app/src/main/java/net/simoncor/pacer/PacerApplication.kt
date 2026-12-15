@@ -10,6 +10,7 @@ import net.simoncor.pacer.data.RunRepository
 import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.settings.SettingsRepository
+import net.simoncor.pacer.tracking.Checkpoints
 import org.json.JSONArray
 import org.maplibre.android.MapLibre
 
@@ -22,6 +23,8 @@ class PacerApplication : Application() {
         super.onCreate()
         MapLibre.getInstance(this)
         appScope.launch { if (settings.claimDemoSeed()) addDemoRuns() }
+        // A run from a process that was killed mid-run; the service never outlives its process.
+        appScope.launch { Checkpoints.recover(this@PacerApplication)?.let { runs.save(it) } }
     }
 
     suspend fun addDemoRuns() {

@@ -48,6 +48,7 @@ class RunRepository(private val dao: RunDao) {
             createdAt = now,
             updatedAt = now,
             syncState = if (run.isDemo) SyncState.LOCAL.name else SyncState.PENDING.name,
+            schedule = run.schedule,
         ),
         points = run.points.map {
             TrackPointEntity(

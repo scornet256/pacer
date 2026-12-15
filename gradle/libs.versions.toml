@@ -13,6 +13,9 @@ datastore = "1.2.1"
 maplibre = "13.8.0"
 # 1.9.x is the line built for Kotlin 2.2
 serialization = "1.9.0"
+play-location = "21.3.0"
+cyclonedx = "3.6.1"
+health-connect = "1.1.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
@@ -31,8 +34,11 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 maplibre = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+health-connect = { module = "androidx.health.connect:connect-client", version.ref = "health-connect" }
+play-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-location" }
 
 [plugins]
+cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

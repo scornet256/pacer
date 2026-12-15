@@ -39,20 +39,15 @@ import org.maplibre.geojson.Point
 val WalkColor = androidx.compose.ui.graphics.Color(0xFFFF8F00)
 
 // OpenFreeMap: OpenStreetMap vector tiles, free for apps, no key.
-private const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
-private const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+internal const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
+internal const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
 
-/** The route on an OpenStreetMap map: running solid, walking dashed, start and finish marked. */
+/** A MapView that follows the screen's lifecycle and is destroyed with the composable. */
 @Composable
-fun RouteMap(points: List<TrackPoint>, segments: List<Segment>, modifier: Modifier = Modifier) {
+internal fun rememberMapView(): MapView {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val runColor = MaterialTheme.colorScheme.primary.toArgb()
-    val walkColor = WalkColor.toArgb()
-    val padding = with(LocalDensity.current) { 48f * density }.toInt()
     val mapView = remember { MapView(context).apply { onCreate(null) } }
-
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -71,6 +66,17 @@ fun RouteMap(points: List<TrackPoint>, segments: List<Segment>, modifier: Modifi
             mapView.onDestroy()
         }
     }
+    return mapView
+}
+
+/** The route on an OpenStreetMap map: running solid, walking dashed, start and finish marked. */
+@Composable
+fun RouteMap(points: List<TrackPoint>, segments: List<Segment>, modifier: Modifier = Modifier) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val runColor = MaterialTheme.colorScheme.primary.toArgb()
+    val walkColor = WalkColor.toArgb()
+    val padding = with(LocalDensity.current) { 48f * density }.toInt()
+    val mapView = rememberMapView()
 
     LaunchedEffect(mapView, points, dark, runColor, walkColor) {
         mapView.getMapAsync { map ->

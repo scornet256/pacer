@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import java.time.LocalDate
@@ -65,8 +66,11 @@ import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Units
+import net.simoncor.pacer.health.HealthConnect
 import net.simoncor.pacer.sensors.SensorCheck
 import net.simoncor.pacer.sensors.sensorReport
+import net.simoncor.pacer.settings.AlarmMode
+import net.simoncor.pacer.settings.ClockFormat
 import net.simoncor.pacer.settings.Settings
 import net.simoncor.pacer.settings.ThemeMode
 import net.simoncor.pacer.stretch.StretchCard
@@ -89,6 +93,12 @@ fun SettingsScreen() {
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             if (uri != null) scope.launch { exportRuns(context, app, uri) }
         }
+
+    val healthPermissions = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract(),
+    ) { granted ->
+        scope.launch { app.settings.setHealthConnect(granted.containsAll(HealthConnect.permissions)) }
+    }
 
     if (showStretches) StretchSheet(onDismiss = { showStretches = false })
 
@@ -117,6 +127,62 @@ fun SettingsScreen() {
                     )
                 },
                 onSelect = { scope.launch { app.settings.setTheme(it) } },
+            )
+            Text(
+                stringResource(R.string.settings_clock),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Choice(
+                options = ClockFormat.entries,
+                selected = settings.clock,
+                label = {
+                    stringResource(
+                        when (it) {
+                            ClockFormat.SYSTEM -> R.string.theme_system
+                            ClockFormat.H24 -> R.string.clock_24h
+                            ClockFormat.H12 -> R.string.clock_12h
+                        },
+                    )
+                },
+                onSelect = { scope.launch { app.settings.setClock(it) } },
+            )
+        }
+
+        SettingsCard(stringResource(R.string.settings_running)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.auto_breaks), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.auto_breaks_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Switch(
+                    checked = settings.autoBreaks,
+                    onCheckedChange = { scope.launch { app.settings.setAutoBreaks(it) } },
+                )
+            }
+            Text(
+                stringResource(R.string.settings_alarms),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Choice(
+                options = AlarmMode.entries,
+                selected = settings.alarms,
+                label = {
+                    stringResource(
+                        when (it) {
+                            AlarmMode.BOTH -> R.string.alarms_both
+                            AlarmMode.SOUND -> R.string.alarms_sound
+                            AlarmMode.VIBRATION -> R.string.alarms_vibration
+                        },
+                    )
+                },
+                onSelect = { scope.launch { app.settings.setAlarms(it) } },
             )
         }
 
@@ -166,6 +232,31 @@ fun SettingsScreen() {
         }
 
         SettingsCard(stringResource(R.string.settings_backup)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.health_connect), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.health_connect_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Switch(
+                    checked = settings.healthConnect,
+                    onCheckedChange = { on ->
+                        when {
+                            !on -> scope.launch { app.settings.setHealthConnect(false) }
+                            !HealthConnect.available(context) -> Toast.makeText(
+                                context,
+                                R.string.health_connect_missing,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            else -> healthPermissions.launch(HealthConnect.permissions)
+                        }
+                    },
+                )
+            }
             Text(
                 stringResource(R.string.backup_hint),
                 style = MaterialTheme.typography.bodyMedium,

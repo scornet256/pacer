@@ -1,3 +1,5 @@
+import org.cyclonedx.gradle.CyclonedxDirectTask
+import org.cyclonedx.model.Component
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -7,11 +9,14 @@ plugins {
     alias(libs.plugins.ktlint)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.cyclonedx)
 }
 
 // Version from the git tag (vX.Y.Z) in CI; local builds are 0.0.0-dev.
 val tag = System.getenv("CI_COMMIT_TAG")?.removePrefix("v")
 val versionParts = tag?.split(".")?.map { it.toInt() } ?: listOf(0, 0, 0)
+
+version = tag ?: "0.0.0-dev"
 
 // Release signing comes from the environment; without it the release build is unsigned.
 val keystoreFile = System.getenv("PACER_KEYSTORE_FILE")
@@ -69,6 +74,8 @@ android {
         checkDependencies = false
         // Version bumps are Renovate's job.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        // Timber comes in with MapLibre; Pacer logs with android.util.Log.
+        disable += "LogNotTimber"
     }
 }
 
@@ -76,6 +83,12 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
+}
+
+// SBOM of what ships in the release APK: ./gradlew :app:cyclonedxDirectBom -> build/reports/cyclonedx-direct/
+tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
+    projectType = Component.Type.APPLICATION
+    includeConfigs = listOf("releaseRuntimeClasspath")
 }
 
 ksp {
@@ -96,6 +109,8 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.maplibre)
     implementation(libs.serialization.json)
+    implementation(libs.play.location)
+    implementation(libs.health.connect)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)

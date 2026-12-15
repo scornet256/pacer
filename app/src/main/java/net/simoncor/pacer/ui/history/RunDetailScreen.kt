@@ -39,9 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -56,8 +53,6 @@ import net.simoncor.pacer.domain.Split
 import net.simoncor.pacer.domain.Splits
 import net.simoncor.pacer.domain.Units
 import net.simoncor.pacer.ui.LocalFormatter
-
-private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
@@ -99,9 +94,6 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
 private fun DetailBody(detail: RunDetail) {
     val format = LocalFormatter.current
     val run = detail.run
-    val zone = ZoneId.systemDefault()
-    val start = Instant.ofEpochMilli(run.startTime).atZone(zone)
-    val end = Instant.ofEpochMilli(run.endTime).atZone(zone)
 
     Column(
         modifier = Modifier
@@ -115,7 +107,10 @@ private fun DetailBody(detail: RunDetail) {
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
-                "${clockFormat.format(start)} – ${clockFormat.format(end)}",
+                listOfNotNull(
+                    "${format.timeOfDay(run.startTime)} – ${format.timeOfDay(run.endTime)}",
+                    run.schedule,
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
