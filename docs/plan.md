@@ -182,8 +182,20 @@ Output:
 
 - A short card list of "Next run" suggestions: target distance, target pace, and run/break intervals.
 - A simple weekly plan (3-4 runs) you can accept. An accepted plan becomes the run screen's interval guide,
-  with a vibration and an optional voice cue at each interval change.
+  with an alarm at each interval change (see Alarms).
 - Optional goals: "run 5 km without a break", "5 km under 30 min". The plan works towards the goal.
+
+### Alarms
+
+The app makes no sound except a short alarm that tells you to change what you're doing:
+
+- **Start running:** a rising two-tone signal plus a long vibration.
+- **Take a break:** a falling two-tone signal plus two short vibrations.
+- They fire on the interval guide's changes (start/stop of the run part, start/stop of a break) and for the
+  start of a planned run. Nothing else plays: no spoken stats, no km announcements, no sound when an
+  automatic break is detected.
+- Played on the alarm audio stream with a short transient audio focus, so music ducks for a second and resumes.
+- Settings: alarm volume, tone only, vibration only, or both.
 
 No heart rate in v1. Heart rate over BLE from a chest strap can be added later to make the coaching better.
 
@@ -222,11 +234,11 @@ Each phase ends with something you can install and use.
 ### Phase 5: coach
 
 - Metrics per run and per week, the rules engine, the Coach tab with suggestion cards.
-- Interval guide with vibration and voice cues on the run screen.
+- Interval guide with the start/stop alarms (tone + vibration) on the run screen.
 
 ### Phase 6: polish
 
-- Settings (units, thresholds, voice cues), backup/restore of the database to a file, widgets, a home-screen
+- Settings (units, thresholds, alarm tone/vibration), backup/restore of the database to a file, widgets, a home-screen
   shortcut for "Start run", a battery check, and a signed release APK.
 
 ## Risks
@@ -245,5 +257,5 @@ Each phase ends with something you can install and use.
 2. Is it fine to need Google Play services (fused location), or should it run on a de-Googled phone too?
 3. ~~Does walking count as a break?~~ Yes: walking is a break (see Automatic break detection).
 4. Kilometres only, or also miles?
-5. Voice cues during the run: wanted in v1?
+5. ~~Voice cues?~~ No. Only alarms to start/stop running and breaks (see Alarms).
 6. Later: heart rate (BLE strap or a watch), or not at all?
