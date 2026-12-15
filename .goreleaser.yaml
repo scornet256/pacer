@@ -1,7 +1,7 @@
 ---
 version: 2
 
-# the apk is built by gradle in the previous step; goreleaser only publishes it
+# the apk and sboms are built in the previous steps; goreleaser only publishes them
 builds:
   - skip: true
 
@@ -10,6 +10,7 @@ release:
   name_template: "Pacer {{ .Version }}"
   extra_files:
     - glob: "out/*.apk"
+    - glob: "out/*-sbom.*.json"
 
 # changelog
 changelog:
