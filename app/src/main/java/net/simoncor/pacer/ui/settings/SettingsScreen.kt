@@ -128,25 +128,6 @@ fun SettingsScreen() {
                 },
                 onSelect = { scope.launch { app.settings.setTheme(it) } },
             )
-            Text(
-                stringResource(R.string.settings_clock),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Choice(
-                options = ClockFormat.entries,
-                selected = settings.clock,
-                label = {
-                    stringResource(
-                        when (it) {
-                            ClockFormat.SYSTEM -> R.string.theme_system
-                            ClockFormat.H24 -> R.string.clock_24h
-                            ClockFormat.H12 -> R.string.clock_12h
-                        },
-                    )
-                },
-                onSelect = { scope.launch { app.settings.setClock(it) } },
-            )
         }
 
         SettingsCard(stringResource(R.string.settings_running)) {
@@ -208,6 +189,29 @@ fun SettingsScreen() {
                 },
                 onSelect = { scope.launch { app.settings.setSpeedDisplay(it) } },
             )
+            Text(
+                stringResource(R.string.settings_clock),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Choice(
+                options = ClockFormat.entries,
+                selected = settings.clock,
+                label = {
+                    stringResource(
+                        when (it) {
+                            ClockFormat.SYSTEM -> R.string.theme_system
+                            ClockFormat.H24 -> R.string.clock_24h
+                            ClockFormat.H12 -> R.string.clock_12h
+                        },
+                    )
+                },
+                onSelect = { scope.launch { app.settings.setClock(it) } },
+            )
+        }
+
+        SettingsCard(stringResource(R.string.settings_ready)) {
+            ReadinessChecks()
         }
 
         SettingsCard(stringResource(R.string.settings_breaks)) {
