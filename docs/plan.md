@@ -1,0 +1,231 @@
+# Pacer build plan
+
+## Feasibility
+
+Everything asked for works with standard Android APIs, so no part of it is a research project. The hard parts are
+not the features. They are:
+
+1. **Keeping GPS alive with the screen off.** This needs a foreground service of type `location`, the right
+   permissions and battery-optimisation handling. Some OEMs (Samsung, Xiaomi, OnePlus) kill background work
+   aggressively.
+2. **Telling a break apart from GPS noise.** A standing runner still "moves" 2-10 m per fix on raw GPS. You need
+   to filter the fixes and use the step sensor as a second opinion.
+3. **Coaching that is honest.** This is rule-based advice from your own history, not a medical or AI coach.
+
+## Technical choices
+
+| Area | Choice | Why |
+| --- | --- | --- |
+| Language / UI | Kotlin 2.x, Jetpack Compose, Material 3 Expressive | The most native Android feel; Expressive has the floating bottom toolbar |
+| Min / target SDK | 29 / 36 | API 29 has foreground service types; 36 is current |
+| Location | `FusedLocationProviderClient`, 1 s interval, high accuracy | Best fixes; `LocationManager` GPS_PROVIDER as fallback for de-Googled phones |
+| Sensors | `TYPE_STEP_DETECTOR`, `TYPE_STEP_COUNTER`, accelerometer | Cadence and auto-pause confirmation; works offline |
+| Activity hints | Activity Recognition Transition API (optional) | An extra signal for running vs still; not relied on alone |
+| Map | MapLibre Native Android + OpenFreeMap vector tiles (OSM data) | Free, no API key, allowed for apps; the tile.openstreetmap.org policy forbids heavy app use |
+| Storage | Room (SQLite), run + track point + segment tables | Local only, no account, no cloud |
+| Background | Foreground service (`location` type) + ongoing notification | Required for screen-off tracking |
+| Lock screen | Ongoing notification with live stats and Pause/Resume/Stop actions; Android 16 Live Update (`ProgressStyle`, promoted ongoing) where available | The official way to show a live activity on the lock screen |
+| DI / state | Hilt, ViewModel + StateFlow, Coroutines | Standard, testable |
+| Settings | DataStore | Units, auto-pause sensitivity, coach goals |
+| Build / CI | Gradle (Kotlin DSL, version catalog), Woodpecker: gitleaks, ktlint, detekt, Android lint, unit tests, debug APK | Same pipeline style as the other repos |
+| Distribution | Signed APK sideloaded (later maybe Obtainium or an own F-Droid repo) | No Play Store needed for personal use |
+
+### Permissions
+
+- `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`: asked in-app before the first run.
+- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`.
+- `POST_NOTIFICATIONS` (Android 13+): needed for the lock-screen notification.
+- `ACTIVITY_RECOGNITION` (Android 10+): needed for the step sensors.
+- No `ACCESS_BACKGROUND_LOCATION`: the foreground service starts from a visible screen, so it isn't needed.
+- A one-time prompt to exempt the app from battery optimisation, with a link to dontkillmyapp.com for the
+  phone's brand.
+
+## App structure
+
+```text
+app/
+  ui/            Compose screens, theme, floating navigation
+    run/         live run screen
+    history/     run list + run detail
+    coach/       schedule and suggestions
+    settings/
+  tracking/      foreground service, location + sensor sources, state machine
+  domain/        filters, auto-pause detector, pace/split maths, coach rules (pure Kotlin, unit tested)
+  data/          Room entities, DAOs, repositories, GPX export
+```
+
+`domain/` has no Android imports, so the hard logic is tested with plain JUnit, and with recorded GPX files replayed
+through the same code path.
+
+### Data model
+
+- `Run`: id, start time, end time, total distance, moving time, break time, average pace, best pace, average
+  cadence, name (defaults to the date), notes.
+- `TrackPoint`: run id, timestamp, lat, lon, altitude, accuracy, speed, segment index.
+- `Segment`: run id, index, type (`RUN` or `BREAK`), start, end, how it started (`MANUAL` or `AUTO`).
+- `Split`: derived per kilometre, computed on save.
+
+## UX
+
+Navigation is a floating, pill-shaped bottom bar (M3 Expressive "floating toolbar" style) with three tabs:
+**Run**, **History**, **Coach**. Settings sits behind an icon on the top bar. Material You dynamic colour,
+edge-to-edge, predictive back, light and dark.
+
+### Run tab
+
+- Before the run: the map centred on your position, a GPS-quality indicator ("waiting for GPS" until accuracy is
+  under 15 m) and one large Start button.
+- During the run: large time, distance and current pace, with average pace and cadence smaller. Pause/Resume
+  and Stop (long-press so it isn't hit by accident). A live map with the route drawn in.
+- The state is clear at a glance: running, on a break (manual), on a break (auto, with a hint "resumes when you
+  run").
+
+### Lock screen
+
+An ongoing notification shows elapsed time, distance and pace, refreshed every second, with Pause/Resume and Stop
+buttons. On Android 16+ it is a Live Update chip in the status bar and on the lock screen. The run screen also
+has a "keep screen on" toggle.
+
+### History tab
+
+A list sorted newest first. Each item:
+
+- Primary line: the date, e.g. "Tuesday 15 December 2026" (or a custom name if given).
+- Secondary line, in a smaller font: **duration** in the primary colour and **distance** in the tertiary colour,
+  e.g. `42:17 · 7.84 km`.
+- Grouped by month with a monthly total in the group header.
+
+Tapping an item opens the run detail screen:
+
+1. The OSM map at the top, fitted to the route. The route is coloured by pace (slow to fast), breaks show as
+   markers, and start and finish are marked.
+2. Below the map: a summary (time, distance, moving time, break time, average and best pace, cadence, elevation
+   gain).
+3. Then splits per km with a pace bar, a pace-over-time chart with break bands, and the list of segments.
+4. Actions: rename, export GPX, delete.
+
+### Coach tab
+
+See the coaching section below.
+
+## Run tracking logic
+
+### State machine
+
+`IDLE -> ACQUIRING_GPS -> RUNNING <-> PAUSED_MANUAL / PAUSED_AUTO -> FINISHED`
+
+- A manual pause always wins: auto-resume never ends a manual pause.
+- Every change of state opens a new `Segment`, so breaks are visible later.
+
+### Filtering GPS
+
+1. Drop fixes with accuracy over 25 m and fixes that are older than the last one.
+2. Drop jumps that imply over 30 km/h (not a running speed).
+3. Smooth with a small Kalman filter (position + velocity) before measuring distance.
+4. Distance only counts while `RUNNING`, so GPS drift during a break doesn't add metres.
+
+### Automatic break detection
+
+Use two independent signals so one noisy source can't flip the state:
+
+- **Speed:** smoothed speed under about 1.5 km/h (configurable).
+- **Steps:** no steps from the step detector, or a cadence under 40 steps/min.
+
+Pause when both hold for 5 s. Resume when speed is over 4 km/h *or* the cadence is over 100 steps/min for 3 s.
+Walking breaks (slow but stepping) count as a break when the pace is slower than a set threshold (for
+example 10:00 min/km); this is a setting, since run/walk runners may want walking to count. The thresholds live in
+`domain/` and get tuned with recorded runs.
+
+Start and stop of the whole run stay manual. After a long auto-pause (10 min) the app asks in a notification
+"Finished? Stop run". It never stops a run on its own.
+
+## Coaching
+
+Rule-based, from your own data, and every suggestion says *why* (which numbers it's based on).
+
+Inputs per run: distance, moving time, average pace, pace variation (the spread of the splits), break count and
+break time, the run/break ratio, cadence, and days since the last run.
+
+Weekly load: distance per week, and acute load (7 days) against chronic load (28-day average).
+
+Example rules:
+
+- **Load:** don't grow weekly distance by more than about 10%. If the 7-day load is over 1.3x the 28-day average,
+  suggest an easy week.
+- **Run/break balance:** if the last 3 runs have fewer than 2 breaks and steady splits, suggest longer run
+  intervals (e.g. from 4 min run / 1 min break to 5/1). If breaks are getting longer or splits fade in the second
+  half, suggest more rest or a slower start.
+- **Pace:** if the average pace improved over 3 or more runs and the splits stay steady, suggest a
+  slightly faster target pace; if splits fade by more than 8%, suggest a slower start pace.
+- **Consistency:** a gap of over 7 days means the next run is easy and shorter.
+
+Output:
+
+- A short card list of "Next run" suggestions: target distance, target pace, and run/break intervals.
+- A simple weekly plan (3-4 runs) you can accept. An accepted plan becomes the run screen's interval guide,
+  with a vibration and an optional voice cue at each interval change.
+- Optional goals: "run 5 km without a break", "5 km under 30 min". The plan works towards the goal.
+
+No heart rate in v1. Heart rate over BLE from a chest strap can be added later to make the coaching better.
+
+## Phases
+
+Each phase ends with something you can install and use.
+
+### Phase 0: skeleton (1-2 evenings)
+
+- Gradle project, Compose, M3 theme with dynamic colour, the floating bottom bar with three empty tabs.
+- Woodpecker pipeline: gitleaks, ktlint, detekt, Android lint, unit tests, debug APK as an artifact.
+- Renovate for Gradle dependencies.
+
+### Phase 1: tracking core (the critical part)
+
+- Permissions flow, foreground location service, ongoing notification.
+- GPS filter, distance, time and pace; manual start/pause/resume/stop.
+- Save to Room. A test with the screen off and the phone in a pocket for 30+ minutes.
+- **Check:** distance within about 2% of a known route, no gaps after 30 min with the screen off.
+
+### Phase 2: lock screen and live UI
+
+- Live notification with actions, the Android 16 Live Update, the run screen with a live map (MapLibre +
+  OpenFreeMap).
+
+### Phase 3: history
+
+- The history list (date, coloured time and distance), run detail with the route map, summary, splits and chart.
+- Rename, delete, GPX export (and GPX import, to bring in old runs from other apps).
+
+### Phase 4: automatic breaks
+
+- Step detector + speed state machine, segments, break markers on the map.
+- Tuning with recorded runs: a GPX + sensor log replay harness in the unit tests.
+
+### Phase 5: coach
+
+- Metrics per run and per week, the rules engine, the Coach tab with suggestion cards.
+- Interval guide with vibration and voice cues on the run screen.
+
+### Phase 6: polish
+
+- Settings (units, thresholds, voice cues), backup/restore of the database to a file, widgets, a home-screen
+  shortcut for "Start run", a battery check, and a signed release APK.
+
+## Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| OEM battery killers stop the service | Battery-optimisation prompt, foreground service, a test on the actual phone in phase 1 |
+| GPS drift makes wrong breaks or distance | Kalman filter, accuracy gate, the step sensor as a second signal |
+| Tile provider limits or changes | MapLibre can switch tile URLs in settings; tiles of past routes are cached |
+| Coach gives bad advice | Simple, explained rules; it only suggests, it never changes a plan on its own |
+| Phones without Play services | `LocationManager` fallback; Activity Recognition is optional |
+
+## Open questions
+
+1. Which phone (brand and Android version) is the main test device? This decides the Live Update and the
+   battery-killer work.
+2. Is it fine to need Google Play services (fused location), or should it run on a de-Googled phone too?
+3. Does a walk during a run/walk session count as a break, or as part of the run?
+4. Kilometres only, or also miles?
+5. Voice cues during the run: wanted in v1?
+6. Later: heart rate (BLE strap or a watch), or not at all?
