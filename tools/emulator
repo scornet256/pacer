@@ -37,16 +37,28 @@ hw.gpu.enabled=yes
 hw.gpu.mode=swiftshader_indirect
 INI
     fi
+    # A container killed mid-run leaves lock files that make the next emulator refuse to start.
+    run sh -c 'find /sdk/avd/edge70.avd -name "*.lock" -exec rm -rf {} + 2>/dev/null' || true
     docker exec -d -e ANDROID_HOME=/sdk -e ANDROID_SDK_ROOT=/sdk -e ANDROID_AVD_HOME=/sdk/avd "$name" sh -c \
       '/sdk/emulator/emulator -avd edge70 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
         -no-snapshot-save >/tmp/emulator.log 2>&1'
-    run /sdk/platform-tools/adb wait-for-device
+    sleep 5
+    tries=0
     until [ "$(run /sdk/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+      tries=$((tries + 1))
+      if [ "$tries" -gt 150 ] || ! run pgrep -f qemu-system >/dev/null 2>&1; then
+        echo "emulator did not boot; last log lines:" >&2
+        run tail -5 /tmp/emulator.log >&2 || true
+        docker stop "$name" >/dev/null
+        exit 1
+      fi
       sleep 2
     done
     echo "booted"
     ;;
   stop)
+    run /sdk/platform-tools/adb emu kill >/dev/null 2>&1 || true
+    sleep 3
     docker stop "$name" >/dev/null
     ;;
   adb)

@@ -1,0 +1,72 @@
+package net.simoncor.pacer.domain
+
+enum class SegmentType { RUN, WALK, STAND }
+
+data class TrackPoint(
+    val time: Long,
+    val position: LatLon,
+    val accuracyM: Float,
+    val speedMps: Float,
+    val segmentIndex: Int,
+    val altitudeM: Double? = null,
+    val cadenceSpm: Float? = null,
+)
+
+data class Segment(
+    val index: Int,
+    val type: SegmentType,
+    val startTime: Long,
+    val endTime: Long,
+    val distanceM: Double,
+    val auto: Boolean,
+) {
+    val durationMs: Long get() = endTime - startTime
+}
+
+/** A recorded (or generated) run before it is stored. */
+data class RecordedRun(
+    /** Stable id across devices and the future server; never reused. */
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val startTime: Long,
+    val endTime: Long,
+    val points: List<TrackPoint>,
+    val segments: List<Segment>,
+    val isDemo: Boolean = false,
+) {
+    val runDistanceM: Double get() = segments.filter { it.type == SegmentType.RUN }.sumOf { it.distanceM }
+    val walkDistanceM: Double get() = segments.filter { it.type == SegmentType.WALK }.sumOf { it.distanceM }
+    val movingTimeMs: Long get() = segments.filter { it.type == SegmentType.RUN }.sumOf { it.durationMs }
+    val breakTimeMs: Long get() = segments.filter { it.type != SegmentType.RUN }.sumOf { it.durationMs }
+}
+
+data class Split(val number: Int, val distanceM: Double, val durationMs: Long)
+
+object Splits {
+    /** Splits over running segments only, every [unitM] metres; the last one may be partial. */
+    fun of(points: List<TrackPoint>, segments: List<Segment>, unitM: Double): List<Split> {
+        val running = segments.filter { it.type == SegmentType.RUN }.map { it.index }.toSet()
+        val splits = mutableListOf<Split>()
+        var distance = 0.0
+        var time = 0L
+        var prev: TrackPoint? = null
+        for (p in points) {
+            val last = prev
+            prev = p
+            if (last == null || last.segmentIndex != p.segmentIndex || p.segmentIndex !in running) continue
+            distance += Geo.distanceM(last.position, p.position)
+            time += p.time - last.time
+            if (distance >= unitM) {
+                // Interpolate the time at exactly one unit; the rest carries over.
+                val step = Geo.distanceM(last.position, p.position)
+                val over = distance - unitM
+                val stepTime = p.time - last.time
+                val overTime = if (step > 0) (stepTime * over / step).toLong() else 0L
+                splits += Split(splits.size + 1, unitM, time - overTime)
+                distance = over
+                time = overTime
+            }
+        }
+        if (distance > unitM * 0.05) splits += Split(splits.size + 1, distance, time)
+        return splits
+    }
+}

@@ -1,5 +1,6 @@
 package net.simoncor.pacer.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -20,29 +22,43 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import net.simoncor.pacer.R
+import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.ui.coach.CoachScreen
 import net.simoncor.pacer.ui.history.HistoryScreen
+import net.simoncor.pacer.ui.history.RunDetailScreen
 import net.simoncor.pacer.ui.run.RunScreen
+import net.simoncor.pacer.ui.settings.SettingsScreen
 
-enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
+enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
     RUN(R.string.tab_run, Icons.AutoMirrored.Rounded.DirectionsRun),
     HISTORY(R.string.tab_history, Icons.Rounded.History),
     COACH(R.string.tab_coach, Icons.Rounded.Insights),
+    SETTINGS(R.string.tab_settings, Icons.Rounded.Settings),
 }
 
 // Room the floating bar takes at the bottom, so screen content can scroll clear of it.
 val FloatingBarClearance = 96.dp
 
+val LocalFormatter = staticCompositionLocalOf { Formatter() }
+
 @Composable
 fun PacerApp() {
     var tab by rememberSaveable { mutableStateOf(Tab.RUN) }
+    var openRunId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        val runId = openRunId
+        if (runId != null) {
+            BackHandler { openRunId = null }
+            RunDetailScreen(runId = runId, onBack = { openRunId = null })
+            return@Surface
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = tab,
@@ -51,8 +67,9 @@ fun PacerApp() {
             ) { current ->
                 when (current) {
                     Tab.RUN -> RunScreen()
-                    Tab.HISTORY -> HistoryScreen()
+                    Tab.HISTORY -> HistoryScreen(onOpenRun = { openRunId = it })
                     Tab.COACH -> CoachScreen()
+                    Tab.SETTINGS -> SettingsScreen()
                 }
             }
             FloatingTabBar(

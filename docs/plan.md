@@ -93,11 +93,13 @@ through the same code path.
 - `Segment`: run id, index, type (`RUN`, `WALK` or `STAND`), start, end, distance, how it started (`MANUAL` or
   `AUTO`).
 - `Split`: derived per kilometre, computed on save.
+- Every run has a UUID, `createdAt`/`updatedAt` and a sync state (`LOCAL`, `PENDING`, `SYNCED`), so it can be
+  pushed to a server later. Track points carry optional altitude and cadence. See [sync.md](sync.md).
 
 ## UX
 
-Navigation is a floating, pill-shaped bottom bar (M3 Expressive "floating toolbar" style) with three tabs:
-**Run**, **History**, **Coach**. Settings sits behind an icon on the top bar. Material You dynamic colour,
+Navigation is a floating, pill-shaped bottom bar (M3 Expressive "floating toolbar" style) with four tabs:
+**Run**, **History**, **Coach**, **Settings**. Material You dynamic colour,
 edge-to-edge, predictive back, light and dark.
 
 ### Run tab
@@ -130,12 +132,24 @@ Tapping an item opens the run detail screen:
    markers, and start and finish are marked.
 2. Below the map: a summary (time, distance, moving time, break time, average and best pace, cadence, elevation
    gain).
-3. Then splits per km with a pace bar, a pace-over-time chart with break bands, and the list of segments.
-4. Actions: rename, export GPX, delete.
+3. Graphs with break bands: pace (or speed), cadence and elevation (shown when it varies by 3 m or more).
+4. The list of intervals, and splits per km with a pace bar.
+5. Actions: rename, export GPX, delete.
 
 ### Coach tab
 
 See the coaching section below.
+
+### Settings tab
+
+Theme (system, light, dark), units (metric, imperial) and pace or speed, stretching tips during breaks (on by
+default, with a preview), backup and sync (JSON export now, server sync later), demo runs, and a sensor check.
+
+### Stretching during breaks
+
+When a break starts (manual or auto) and stretching tips are on, the run screen shows one stretch: an animated
+stick figure, a one-line cue and the hold time. The stretch rotates per break: calf, quad, hamstring, hip flexor,
+side stretch, leg swings.
 
 ## Run tracking logic
 

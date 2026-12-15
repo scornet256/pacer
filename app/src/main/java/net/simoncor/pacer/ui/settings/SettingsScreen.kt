@@ -1,0 +1,319 @@
+package net.simoncor.pacer.ui.settings
+
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import net.simoncor.pacer.BuildConfig
+import net.simoncor.pacer.PacerApplication
+import net.simoncor.pacer.R
+import net.simoncor.pacer.domain.SpeedDisplay
+import net.simoncor.pacer.domain.Units
+import net.simoncor.pacer.sensors.SensorCheck
+import net.simoncor.pacer.sensors.sensorReport
+import net.simoncor.pacer.settings.Settings
+import net.simoncor.pacer.settings.ThemeMode
+import net.simoncor.pacer.stretch.StretchCard
+import net.simoncor.pacer.stretch.Stretches
+import net.simoncor.pacer.sync.ExportBundle
+import net.simoncor.pacer.sync.PacerJson
+import net.simoncor.pacer.sync.RunDocument
+import net.simoncor.pacer.ui.FloatingBarClearance
+
+@Composable
+fun SettingsScreen() {
+    val context = LocalContext.current
+    val app = context.applicationContext as PacerApplication
+    val scope = rememberCoroutineScope()
+    val settings by app.settings.settings.collectAsStateWithLifecycle(Settings())
+    val demoCount by app.runs.demoCount.collectAsStateWithLifecycle(0)
+    val sensors = remember { sensorReport(context) }
+    var showStretches by rememberSaveable { mutableStateOf(false) }
+    val exporter =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri != null) scope.launch { exportRuns(context, app, uri) }
+        }
+
+    if (showStretches) StretchSheet(onDismiss = { showStretches = false })
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(top = 24.dp, bottom = FloatingBarClearance),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium)
+
+        SettingsCard(stringResource(R.string.settings_appearance)) {
+            Choice(
+                options = ThemeMode.entries,
+                selected = settings.theme,
+                label = {
+                    stringResource(
+                        when (it) {
+                            ThemeMode.SYSTEM -> R.string.theme_system
+                            ThemeMode.LIGHT -> R.string.theme_light
+                            ThemeMode.DARK -> R.string.theme_dark
+                        },
+                    )
+                },
+                onSelect = { scope.launch { app.settings.setTheme(it) } },
+            )
+        }
+
+        SettingsCard(stringResource(R.string.settings_units)) {
+            Choice(
+                options = Units.entries,
+                selected = settings.units,
+                label = {
+                    stringResource(if (it == Units.METRIC) R.string.units_metric else R.string.units_imperial)
+                },
+                onSelect = { scope.launch { app.settings.setUnits(it) } },
+            )
+            Text(
+                stringResource(R.string.settings_speed_display),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Choice(
+                options = SpeedDisplay.entries,
+                selected = settings.speedDisplay,
+                label = {
+                    stringResource(if (it == SpeedDisplay.PACE) R.string.speed_pace else R.string.speed_speed)
+                },
+                onSelect = { scope.launch { app.settings.setSpeedDisplay(it) } },
+            )
+        }
+
+        SettingsCard(stringResource(R.string.settings_breaks)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.stretch_tips), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.stretch_tips_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Switch(
+                    checked = settings.stretchTips,
+                    onCheckedChange = { scope.launch { app.settings.setStretchTips(it) } },
+                )
+            }
+            if (settings.stretchTips) {
+                TextButton(onClick = { showStretches = true }) { Text(stringResource(R.string.stretch_preview)) }
+            }
+        }
+
+        SettingsCard(stringResource(R.string.settings_backup)) {
+            Text(
+                stringResource(R.string.backup_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") }) {
+                Text(stringResource(R.string.backup_export))
+            }
+        }
+
+        SettingsCard(stringResource(R.string.sensors_title)) {
+            sensors.forEach { SensorRow(it) }
+        }
+
+        SettingsCard(stringResource(R.string.settings_demo)) {
+            Text(
+                if (demoCount > 0) {
+                    pluralStringResource(R.plurals.demo_present, demoCount, demoCount)
+                } else {
+                    stringResource(R.string.demo_absent)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(
+                onClick = {
+                    scope.launch {
+                        if (demoCount > 0) app.runs.deleteDemoRuns() else app.addDemoRuns()
+                    }
+                },
+            ) {
+                Text(stringResource(if (demoCount > 0) R.string.demo_remove else R.string.demo_add))
+            }
+        }
+
+        Text(
+            stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+    }
+}
+
+private suspend fun exportRuns(context: Context, app: PacerApplication, uri: Uri) {
+    val count = runCatching {
+        withContext(Dispatchers.IO) {
+            val runs = app.runs.allDetails().map { RunDocument.from(it) }
+            val bundle = ExportBundle(
+                exportedAt = Instant.now().toString(),
+                deviceId = app.settings.deviceId(),
+                appVersion = BuildConfig.VERSION_NAME,
+                runs = runs,
+            )
+            context.contentResolver.openOutputStream(uri)?.use {
+                it.write(PacerJson.encodeToString(bundle).toByteArray())
+            } ?: error("no output stream")
+            runs.size
+        }
+    }.getOrNull()
+    val message = if (count != null) {
+        context.resources.getQuantityString(R.plurals.backup_done, count, count)
+    } else {
+        context.getString(R.string.backup_failed)
+    }
+    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StretchSheet(onDismiss: () -> Unit) {
+    val pager = rememberPagerState { Stretches.all.size }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        HorizontalPager(
+            state = pager,
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            pageSpacing = 12.dp,
+        ) { page ->
+            StretchCard(Stretches.all[page])
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            repeat(Stretches.all.size) { i ->
+                Box(
+                    Modifier
+                        .padding(4.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (i == pager.currentPage) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                        ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(title: String, content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun <T> Choice(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, option ->
+            SegmentedButton(
+                selected = option == selected,
+                onClick = { onSelect(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+            ) {
+                Text(label(option))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SensorRow(sensor: SensorCheck) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val icon = if (sensor.present) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircleOutline
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = if (sensor.present) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        )
+        Spacer(Modifier.size(12.dp))
+        Text(text = sensor.name, modifier = Modifier.weight(1f))
+        Text(
+            text = stringResource(if (sensor.present) R.string.sensor_present else R.string.sensor_missing),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

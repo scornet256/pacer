@@ -1,0 +1,162 @@
+package net.simoncor.pacer.ui.history
+
+import android.graphics.Color
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.toColorInt
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import net.simoncor.pacer.domain.Segment
+import net.simoncor.pacer.domain.SegmentType
+import net.simoncor.pacer.domain.TrackPoint
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+
+// Walking stands out on both map styles; running uses the theme's primary colour.
+val WalkColor = androidx.compose.ui.graphics.Color(0xFFFF8F00)
+
+// OpenFreeMap: OpenStreetMap vector tiles, free for apps, no key.
+private const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
+private const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+
+/** The route on an OpenStreetMap map: running solid, walking dashed, start and finish marked. */
+@Composable
+fun RouteMap(points: List<TrackPoint>, segments: List<Segment>, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val runColor = MaterialTheme.colorScheme.primary.toArgb()
+    val walkColor = WalkColor.toArgb()
+    val padding = with(LocalDensity.current) { 48f * density }.toInt()
+    val mapView = remember { MapView(context).apply { onCreate(null) } }
+
+    DisposableEffect(lifecycle, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+
+    LaunchedEffect(mapView, points, dark, runColor, walkColor) {
+        mapView.getMapAsync { map ->
+            map.uiSettings.isRotateGesturesEnabled = false
+            map.uiSettings.isTiltGesturesEnabled = false
+            map.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else STYLE_LIGHT)) { style ->
+                addRoute(style, points, segments, runColor, walkColor)
+                if (points.size > 1) {
+                    val bounds = LatLngBounds.Builder()
+                        .includes(points.map { LatLng(it.position.lat, it.position.lon) })
+                        .build()
+                    map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding))
+                }
+            }
+        }
+    }
+
+    AndroidView(factory = { mapView }, modifier = modifier)
+}
+
+private fun addRoute(style: Style, points: List<TrackPoint>, segments: List<Segment>, runColor: Int, walkColor: Int) {
+    if (points.isEmpty()) return
+    val typeOf = segments.associate { it.index to it.type }
+    // One line per segment; each starts at the previous segment's last point so the route stays connected.
+    val bySegment = points.groupBy { it.segmentIndex }.toSortedMap()
+    var previousEnd: TrackPoint? = null
+    val run = mutableListOf<Feature>()
+    val walk = mutableListOf<Feature>()
+    bySegment.forEach { (index, segmentPoints) ->
+        val line = listOfNotNull(previousEnd) + segmentPoints
+        previousEnd = segmentPoints.last()
+        if (line.size < 2) return@forEach
+        val feature = Feature.fromGeometry(
+            LineString.fromLngLats(line.map { Point.fromLngLat(it.position.lon, it.position.lat) }),
+        )
+        if (typeOf[index] == SegmentType.RUN) run += feature else walk += feature
+    }
+    style.addSource(GeoJsonSource("route-run", FeatureCollection.fromFeatures(run)))
+    style.addSource(GeoJsonSource("route-walk", FeatureCollection.fromFeatures(walk)))
+    style.addLayer(
+        LineLayer("route-walk", "route-walk").withProperties(
+            PropertyFactory.lineColor(walkColor),
+            PropertyFactory.lineWidth(6f),
+            PropertyFactory.lineDasharray(arrayOf(0.8f, 1.4f)),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+        ),
+    )
+    style.addLayer(
+        LineLayer("route-run", "route-run").withProperties(
+            PropertyFactory.lineColor(runColor),
+            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    val start = points.first().position
+    val finish = points.last().position
+    style.addSource(
+        GeoJsonSource(
+            "route-ends",
+            FeatureCollection.fromFeatures(
+                listOf(
+                    endFeature(start.lon, start.lat, "start"),
+                    endFeature(finish.lon, finish.lat, "finish"),
+                ),
+            ),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("route-ends", "route-ends").withProperties(
+            PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleColor(
+                Expression.match(
+                    Expression.get("end"),
+                    Expression.color("#C62828".toColorInt()),
+                    Expression.stop(
+                        "start",
+                        Expression.color("#2E7D32".toColorInt()),
+                    ),
+                ),
+            ),
+            PropertyFactory.circleStrokeColor(Color.WHITE),
+            PropertyFactory.circleStrokeWidth(2.5f),
+        ),
+    )
+}
+
+private fun endFeature(lon: Double, lat: Double, end: String): Feature =
+    Feature.fromGeometry(Point.fromLngLat(lon, lat)).apply { addStringProperty("end", end) }

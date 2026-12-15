@@ -1,0 +1,87 @@
+package net.simoncor.pacer.data
+
+import kotlinx.coroutines.flow.Flow
+import net.simoncor.pacer.domain.LatLon
+import net.simoncor.pacer.domain.RecordedRun
+import net.simoncor.pacer.domain.Segment
+import net.simoncor.pacer.domain.SegmentType
+import net.simoncor.pacer.domain.TrackPoint
+
+/** A stored run with its track, for the detail screen. */
+data class RunDetail(val run: RunEntity, val points: List<TrackPoint>, val segments: List<Segment>)
+
+class RunRepository(private val dao: RunDao) {
+    val runs: Flow<List<RunEntity>> = dao.observeRuns()
+    val demoCount: Flow<Int> = dao.observeDemoCount()
+
+    fun run(id: Long): Flow<RunEntity?> = dao.observeRun(id)
+
+    suspend fun detail(run: RunEntity): RunDetail = RunDetail(
+        run = run,
+        points = dao.points(run.id).map {
+            TrackPoint(
+                time = it.time,
+                position = LatLon(it.lat, it.lon),
+                accuracyM = it.accuracyM,
+                speedMps = it.speedMps,
+                segmentIndex = it.segmentIndex,
+                altitudeM = it.altitudeM,
+                cadenceSpm = it.cadenceSpm,
+            )
+        },
+        segments = dao.segments(run.id).map {
+            Segment(it.segmentIndex, SegmentType.valueOf(it.type), it.startTime, it.endTime, it.distanceM, it.auto)
+        },
+    )
+
+    suspend fun save(run: RecordedRun, now: Long = System.currentTimeMillis()): Long = dao.insertFull(
+        run = RunEntity(
+            uuid = run.id,
+            startTime = run.startTime,
+            endTime = run.endTime,
+            runDistanceM = run.runDistanceM,
+            walkDistanceM = run.walkDistanceM,
+            movingTimeMs = run.movingTimeMs,
+            breakTimeMs = run.breakTimeMs,
+            breakCount = run.segments.count { it.type != SegmentType.RUN },
+            isDemo = run.isDemo,
+            createdAt = now,
+            updatedAt = now,
+            syncState = if (run.isDemo) SyncState.LOCAL.name else SyncState.PENDING.name,
+        ),
+        points = run.points.map {
+            TrackPointEntity(
+                runId = 0,
+                time = it.time,
+                lat = it.position.lat,
+                lon = it.position.lon,
+                accuracyM = it.accuracyM,
+                speedMps = it.speedMps,
+                segmentIndex = it.segmentIndex,
+                altitudeM = it.altitudeM,
+                cadenceSpm = it.cadenceSpm,
+            )
+        },
+        segments = run.segments.map {
+            SegmentEntity(
+                runId = 0,
+                segmentIndex = it.index,
+                type = it.type.name,
+                startTime = it.startTime,
+                endTime = it.endTime,
+                distanceM = it.distanceM,
+                auto = it.auto,
+            )
+        },
+    )
+
+    suspend fun deleteDemoRuns() = dao.deleteDemoRuns()
+
+    /** Every run with its track, oldest first; for export and backup. */
+    suspend fun allDetails(): List<RunDetail> = dao.allRuns().map { detail(it) }
+
+    /** Runs a server does not have yet. Nothing reads this until sync exists. */
+    suspend fun pendingSync(): List<RunEntity> = dao.pendingSync()
+
+    suspend fun markSynced(uuid: String) = dao.setSyncState(uuid, SyncState.SYNCED.name, System.currentTimeMillis())
+}

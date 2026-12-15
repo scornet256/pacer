@@ -10,7 +10,13 @@
     },
     {
       "description": "AGP and Kotlin move the whole toolchain; keep their updates together",
-      "matchPackageNames": [ "com.android.application", "org.jetbrains.kotlin.**", "org.jlleitschuh.gradle.ktlint" ],
+      "matchPackageNames": [
+        "com.android.application",
+        "org.jetbrains.kotlin.**",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json",
+        "com.google.devtools.ksp",
+        "org.jlleitschuh.gradle.ktlint"
+      ],
       "groupName": "android toolchain"
     }
   ]
