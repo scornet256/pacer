@@ -12,12 +12,25 @@ not the features. They are:
    to filter the fixes and use the step sensor as a second opinion.
 3. **Coaching that is honest.** This is rule-based advice from your own history, not a medical or AI coach.
 
+## Test device
+
+The main test device is a **Motorola Edge 70**: Android 16 (Hello UI), Snapdragon 7 Gen 4, 4800 mAh. What that
+means for the plan:
+
+- **Android 16 out of the box:** the lock-screen Live Update is a v1 feature, not a stretch goal.
+- **Play services present:** fused location is the main source. The `LocationManager` fallback stays, but only as a
+  fallback.
+- **Probably no barometer** (spec sheets don't list one; check with `SensorManager` in phase 0): elevation gain
+  comes from smoothed GPS altitude, and is shown as approximate.
+- **Hello UI battery management:** Motorola is milder than Samsung or Xiaomi, but phase 1 still tests a 60-minute
+  screen-off run with and without the battery-optimisation exemption, and with adaptive battery on.
+
 ## Technical choices
 
 | Area | Choice | Why |
 | --- | --- | --- |
 | Language / UI | Kotlin 2.x, Jetpack Compose, Material 3 Expressive | The most native Android feel; Expressive has the floating bottom toolbar |
-| Min / target SDK | 29 / 36 | API 29 has foreground service types; 36 is current |
+| Min / target SDK | 29 / 36 | API 29 has foreground service types; 36 is Android 16, the test phone's version |
 | Location | `FusedLocationProviderClient`, 1 s interval, high accuracy | Best fixes; `LocationManager` GPS_PROVIDER as fallback for de-Googled phones |
 | Sensors | `TYPE_STEP_DETECTOR`, `TYPE_STEP_COUNTER`, accelerometer | Cadence and auto-pause confirmation; works offline |
 | Activity hints | Activity Recognition Transition API (optional) | An extra signal for running vs still; not relied on alone |
@@ -222,8 +235,7 @@ Each phase ends with something you can install and use.
 
 ## Open questions
 
-1. Which phone (brand and Android version) is the main test device? This decides the Live Update and the
-   battery-killer work.
+1. ~~Which phone is the main test device?~~ Motorola Edge 70, Android 16 (see Test device).
 2. Is it fine to need Google Play services (fused location), or should it run on a de-Googled phone too?
 3. Does a walk during a run/walk session count as a break, or as part of the run?
 4. Kilometres only, or also miles?
