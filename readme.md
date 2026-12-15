@@ -12,6 +12,14 @@ Status: planning. See [docs/plan.md](docs/plan.md) for the architecture and the 
 - MapLibre Native with OpenStreetMap vector tiles
 - Room (SQLite) for runs and track points; all data stays on the phone
 
+## Install
+
+Download `pacer-X.Y.Z.apk` from the latest release in this repo on the phone and open it, or from a laptop:
+
+```sh
+adb install -r pacer-X.Y.Z.apk
+```
+
 ## Build
 
 ```sh

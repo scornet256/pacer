@@ -41,7 +41,7 @@ means for the plan:
 | DI / state | Hilt, ViewModel + StateFlow, Coroutines | Standard, testable |
 | Settings | DataStore | Units (metric default, imperial optional), auto-pause sensitivity, coach goals |
 | Build / CI | Gradle (Kotlin DSL, version catalog), Woodpecker: gitleaks, ktlint, detekt, Android lint, unit tests, debug APK | Same pipeline style as the other repos |
-| Distribution | Signed APK sideloaded (later maybe Obtainium or an own F-Droid repo) | No Play Store needed for personal use |
+| Distribution | A signed APK, installed by hand; no Play Store | See Delivery |
 
 ### Permissions
 
@@ -52,6 +52,21 @@ means for the plan:
 - No `ACCESS_BACKGROUND_LOCATION`: the foreground service starts from a visible screen, so it isn't needed.
 - A one-time prompt to exempt the app from battery optimisation, with a link to dontkillmyapp.com for the
   phone's brand.
+
+## Delivery
+
+The output of every phase is an APK that you install by hand on the phone.
+
+- A git tag `vX.Y.Z` makes Woodpecker build a **signed release APK** (`pacer-X.Y.Z.apk`) and attach it to a
+  Forgejo release in this repo. Download it on the phone and tap it to install ("install unknown apps" allowed
+  once for the browser or file manager), or use `adb install` from the laptop.
+- Signing: one release keystore, created once and kept in Vaultwarden, with the keystore and passwords as
+  Woodpecker secrets. Every APK has the same signature, so a new version installs over the old one and keeps
+  all runs. Losing the keystore means uninstalling, so back it up.
+- `versionCode` comes from the tag, so Android always sees a newer version as an update.
+- A push to `main` builds a debug APK too, for quick testing (`pacer-debug.apk`, a separate app id
+  `net.simoncor.pacer.debug`, so it installs next to the release version without touching real runs).
+- R8 minify and resource shrinking keep the release APK small.
 
 ## App structure
 
@@ -206,7 +221,10 @@ Each phase ends with something you can install and use.
 ### Phase 0: skeleton (1-2 evenings)
 
 - Gradle project, Compose, M3 theme with dynamic colour, the floating bottom bar with three empty tabs.
-- Woodpecker pipeline: gitleaks, ktlint, detekt, Android lint, unit tests, debug APK as an artifact.
+- Woodpecker pipeline: gitleaks, ktlint, detekt, Android lint, unit tests; signed release APK on a tag, attached
+  to a Forgejo release.
+- Release keystore created and stored in Vaultwarden and in Woodpecker secrets.
+- **Check:** tag `v0.1.0`, download the APK on the Edge 70, install it by hand, open the three tabs.
 - Renovate for Gradle dependencies.
 
 ### Phase 1: tracking core (the critical part)
@@ -239,7 +257,7 @@ Each phase ends with something you can install and use.
 ### Phase 6: polish
 
 - Settings (units, thresholds, alarm tone/vibration), backup/restore of the database to a file, widgets, a home-screen
-  shortcut for "Start run", a battery check, and a signed release APK.
+  shortcut for "Start run", a battery check, and release 1.0.0.
 
 ## Risks
 
