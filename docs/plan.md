@@ -18,8 +18,8 @@ The main test device is a **Motorola Edge 70**: Android 16 (Hello UI), Snapdrago
 means for the plan:
 
 - **Android 16 out of the box:** the lock-screen Live Update is a v1 feature, not a stretch goal.
-- **Play services present:** fused location is the main source. The `LocationManager` fallback stays, but only as a
-  fallback.
+- **Play services present:** Google Play services is a requirement, so fused location and Activity Recognition
+  are used directly, with no fallback for phones without Google.
 - **Probably no barometer** (spec sheets don't list one; check with `SensorManager` in phase 0): elevation gain
   comes from smoothed GPS altitude, and is shown as approximate.
 - **Hello UI battery management:** Motorola is milder than Samsung or Xiaomi, but phase 1 still tests a 60-minute
@@ -31,15 +31,15 @@ means for the plan:
 | --- | --- | --- |
 | Language / UI | Kotlin 2.x, Jetpack Compose, Material 3 Expressive | The most native Android feel; Expressive has the floating bottom toolbar |
 | Min / target SDK | 29 / 36 | API 29 has foreground service types; 36 is Android 16, the test phone's version |
-| Location | `FusedLocationProviderClient`, 1 s interval, high accuracy | Best fixes; `LocationManager` GPS_PROVIDER as fallback for de-Googled phones |
+| Location | `FusedLocationProviderClient`, 1 s interval, high accuracy | Best fixes and battery use; Play services is required |
 | Sensors | `TYPE_STEP_DETECTOR`, `TYPE_STEP_COUNTER`, accelerometer | Cadence and auto-pause confirmation; works offline |
-| Activity hints | Activity Recognition Transition API (optional) | An extra signal for running vs still; not relied on alone |
+| Activity hints | Activity Recognition Transition API | An extra signal for running vs still; not relied on alone |
 | Map | MapLibre Native Android + OpenFreeMap vector tiles (OSM data) | Free, no API key, allowed for apps; the tile.openstreetmap.org policy forbids heavy app use |
 | Storage | Room (SQLite), run + track point + segment tables | Local only, no account, no cloud |
 | Background | Foreground service (`location` type) + ongoing notification | Required for screen-off tracking |
 | Lock screen | Ongoing notification with live stats and Pause/Resume/Stop actions; Android 16 Live Update (`ProgressStyle`, promoted ongoing) where available | The official way to show a live activity on the lock screen |
 | DI / state | Hilt, ViewModel + StateFlow, Coroutines | Standard, testable |
-| Settings | DataStore | Units, auto-pause sensitivity, coach goals |
+| Settings | DataStore | Units (metric default, imperial optional), auto-pause sensitivity, coach goals |
 | Build / CI | Gradle (Kotlin DSL, version catalog), Woodpecker: gitleaks, ktlint, detekt, Android lint, unit tests, debug APK | Same pipeline style as the other repos |
 | Distribution | Signed APK sideloaded (later maybe Obtainium or an own F-Droid repo) | No Play Store needed for personal use |
 
@@ -197,7 +197,7 @@ The app makes no sound except a short alarm that tells you to change what you're
 - Played on the alarm audio stream with a short transient audio focus, so music ducks for a second and resumes.
 - Settings: alarm volume, tone only, vibration only, or both.
 
-No heart rate in v1. Heart rate over BLE from a chest strap can be added later to make the coaching better.
+No heart rate: there is no wearable, so coaching relies only on pace, splits, cadence and breaks.
 
 ## Phases
 
@@ -249,13 +249,12 @@ Each phase ends with something you can install and use.
 | GPS drift makes wrong breaks or distance | Kalman filter, accuracy gate, the step sensor as a second signal |
 | Tile provider limits or changes | MapLibre can switch tile URLs in settings; tiles of past routes are cached |
 | Coach gives bad advice | Simple, explained rules; it only suggests, it never changes a plan on its own |
-| Phones without Play services | `LocationManager` fallback; Activity Recognition is optional |
 
-## Open questions
+## Decisions
 
-1. ~~Which phone is the main test device?~~ Motorola Edge 70, Android 16 (see Test device).
-2. Is it fine to need Google Play services (fused location), or should it run on a de-Googled phone too?
-3. ~~Does walking count as a break?~~ Yes: walking is a break (see Automatic break detection).
-4. Kilometres only, or also miles?
-5. ~~Voice cues?~~ No. Only alarms to start/stop running and breaks (see Alarms).
-6. Later: heart rate (BLE strap or a watch), or not at all?
+1. **Test device:** Motorola Edge 70, Android 16 (see Test device).
+2. **Google Play services:** required; no fallback for phones without it.
+3. **Walking:** counts as a break (see Automatic break detection).
+4. **Units:** metric by default (km, min/km, m); imperial (mi, min/mi, ft) as an option in settings.
+5. **Audio:** only alarms to start/stop running and breaks (see Alarms).
+6. **Heart rate:** none, there is no wearable.
