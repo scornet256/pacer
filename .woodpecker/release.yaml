@@ -26,10 +26,12 @@ steps:
       - "cp app/build/outputs/apk/release/pacer-*-release.apk \"out/pacer-${CI_COMMIT_TAG#v}.apk\""
       - "$${ANDROID_HOME}/build-tools/36.0.0/apksigner verify --print-certs \"out/pacer-${CI_COMMIT_TAG#v}.apk\""
 
-  # spdx sbom from the cyclonedx one; the debug image has a shell, the binary is /syft
+  # spdx sbom from the cyclonedx one; the binary is /syft
   - name: "sbom"
     # renovate: datasource=docker depName=docker.io/anchore/syft
     image: "cr.simoncor.net/dockerhub/anchore/syft:v1.57.2-debug"
+    # the debug image has busybox at /busybox, no /bin/sh
+    entrypoint: ["/busybox/sh", "-c", "echo $CI_SCRIPT | base64 -d | /busybox/sh -e"]
     depends_on:
       - "build"
     commands:
