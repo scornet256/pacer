@@ -257,18 +257,28 @@ Each phase ends with something you can install and use.
 - **Check:** tag `v0.1.0`, download the APK on the Edge 70, install it by hand, open the three tabs.
 - Renovate for Gradle dependencies.
 
-### Phase 1: tracking core (the critical part)
+### Phase 1: tracking core (done 2026-12-15, v0.3.0)
 
 - Permissions flow, foreground location service, ongoing notification.
 - GPS filter, distance, time and pace; manual start/pause/resume/stop.
 - Save to Room. A test with the screen off and the phone in a pocket for 30+ minutes.
 - **Check:** distance within about 2% of a known route, no gaps after 30 min with the screen off.
 
-### Phase 2: lock screen, live UI and schedules
+### Phase 2: lock screen, live UI and schedules (done 2026-12-15, v0.3.0)
 
 - Live notification with actions, the Android 16 Live Update, the run screen with a live map (MapLibre +
   OpenFreeMap).
 - Schedules: editor, picker on the Run tab, countdown on screen and lock screen, the change alarms.
+
+Notes from the build:
+
+- The schedule clock, alarms and checkpoints live in the foreground service with a partial wake lock. The run in
+  progress is written to disk every 15 s; a killed app saves it on the next start.
+- Some receivers report a speed of 0 while you move (the emulator always does); when the positions show clear
+  movement over 5 s the tracker trusts them instead.
+- The Android 16 Live Update is requested through the `android.requestPromotedOngoing` extra, because the API 36
+  stubs lack `setRequestPromotedOngoing`.
+- Not yet tested on the Edge 70 outdoors: the first real run is the phase 1 check.
 
 ### Phase 3: history
 
@@ -298,6 +308,14 @@ Each phase ends with something you can install and use.
 | GPS drift makes wrong breaks or distance | Kalman filter, accuracy gate, the step sensor as a second signal |
 | Tile provider limits or changes | MapLibre can switch tile URLs in settings; tiles of past routes are cached |
 | Coach gives bad advice | Simple, explained rules; it only suggests, it never changes a plan on its own |
+
+## Sharing and releases
+
+- **Health Connect** (opt-in in Settings): finished runs are written as a running session with route and
+  segments, plus distance. Google Fit reads them from there; the Google Fit APIs themselves are retired. Pacer
+  asks for write permissions only.
+- **SBOM**: every release carries a CycloneDX SBOM of the release runtime classpath (CycloneDX Gradle plugin) and
+  an SPDX copy converted by syft, like the Go projects.
 
 ## Decisions
 
