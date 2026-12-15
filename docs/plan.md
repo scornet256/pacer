@@ -75,7 +75,8 @@ through the same code path.
 - `Run`: id, start time, end time, total distance, moving time, break time, average pace, best pace, average
   cadence, name (defaults to the date), notes.
 - `TrackPoint`: run id, timestamp, lat, lon, altitude, accuracy, speed, segment index.
-- `Segment`: run id, index, type (`RUN` or `BREAK`), start, end, how it started (`MANUAL` or `AUTO`).
+- `Segment`: run id, index, type (`RUN`, `WALK` or `STAND`), start, end, distance, how it started (`MANUAL` or
+  `AUTO`).
 - `Split`: derived per kilometre, computed on save.
 
 ## UX
@@ -135,19 +136,24 @@ See the coaching section below.
 1. Drop fixes with accuracy over 25 m and fixes that are older than the last one.
 2. Drop jumps that imply over 30 km/h (not a running speed).
 3. Smooth with a small Kalman filter (position + velocity) before measuring distance.
-4. Distance only counts while `RUNNING`, so GPS drift during a break doesn't add metres.
+4. Run distance only counts while `RUNNING`. Walked distance is counted apart, and only from steps-confirmed
+   movement, so GPS drift while standing adds no metres.
 
 ### Automatic break detection
 
-Use two independent signals so one noisy source can't flip the state:
+Walking counts as a break, the same as standing still. So the detector separates *running* from *not running*,
+and step cadence is the main signal, because it separates the two much better than speed: walking is about
+100-125 steps/min, running is 150+ even at a slow jog.
 
-- **Speed:** smoothed speed under about 1.5 km/h (configurable).
-- **Steps:** no steps from the step detector, or a cadence under 40 steps/min.
+- **Running:** cadence at or over 140 steps/min, or smoothed speed over 8 km/h.
+- **Break:** cadence under 130 steps/min and speed under 7 km/h, for 5 s in a row.
+- Resume to running when the running condition holds for 3 s.
+- The gap between the thresholds (hysteresis) stops it flapping at a slow jog. The values live in `domain/`, can be
+  adjusted in settings, and get tuned with recorded runs.
 
-Pause when both hold for 5 s. Resume when speed is over 4 km/h *or* the cadence is over 100 steps/min for 3 s.
-Walking breaks (slow but stepping) count as a break when the pace is slower than a set threshold (for
-example 10:00 min/km); this is a setting, since run/walk runners may want walking to count. The thresholds live in
-`domain/` and get tuned with recorded runs.
+A break is stored as `WALK` (stepping) or `STAND` (no steps), so the run detail shows both. Distance covered while
+walking is kept apart: run distance and pace only count running, and the walked distance shows separately. The
+route on the map stays one continuous line, with walking parts drawn dashed.
 
 Start and stop of the whole run stay manual. After a long auto-pause (10 min) the app asks in a notification
 "Finished? Stop run". It never stops a run on its own.
@@ -237,7 +243,7 @@ Each phase ends with something you can install and use.
 
 1. ~~Which phone is the main test device?~~ Motorola Edge 70, Android 16 (see Test device).
 2. Is it fine to need Google Play services (fused location), or should it run on a de-Googled phone too?
-3. Does a walk during a run/walk session count as a break, or as part of the run?
+3. ~~Does walking count as a break?~~ Yes: walking is a break (see Automatic break detection).
 4. Kilometres only, or also miles?
 5. Voice cues during the run: wanted in v1?
 6. Later: heart rate (BLE strap or a watch), or not at all?
