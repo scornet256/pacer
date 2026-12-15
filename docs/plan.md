@@ -214,6 +214,22 @@ Output:
   with an alarm at each interval change (see Alarms).
 - Optional goals: "run 5 km without a break", "5 km under 30 min". The plan works towards the goal.
 
+### Schedules
+
+Predefined interval schedules that time the run for you, e.g. **7 × 3:30 run / 1:30 walk**.
+
+- A schedule is a list of blocks (run or walk, each with a duration), with optional warm-up and cool-down walks.
+  The editor has a quick form for the common case: repeats, run time, walk time.
+- Pick a schedule (or "free run") on the Run tab before Start. During the run the screen and the lock-screen
+  notification show the current block, a countdown to the next change, and "run 3 of 7".
+- The alarms below fire at every change, with three short ticks in the last 3 seconds. The clock runs in the
+  foreground service, so it keeps time with the screen off.
+- The schedule is a clock, not a judge: if you keep walking when it says run, the timer goes on and the recorded
+  segments still come from what you actually did (manual or automatic breaks).
+- Each run remembers its schedule, so history can show "7 × 3:30 / 1:30" and the coach can compare plan and
+  reality. The coach's weekly plans (see Coaching) are just schedules it suggests, e.g. 6 × 4:00 / 1:30 next.
+- Starter schedules: 7 × 3:30 / 1:30, 8 × 1:00 / 1:30 (beginner), 5 × 5:00 / 1:00, and a continuous 30:00.
+
 ### Alarms
 
 The app makes no sound except a short alarm that tells you to change what you're doing:
@@ -248,10 +264,11 @@ Each phase ends with something you can install and use.
 - Save to Room. A test with the screen off and the phone in a pocket for 30+ minutes.
 - **Check:** distance within about 2% of a known route, no gaps after 30 min with the screen off.
 
-### Phase 2: lock screen and live UI
+### Phase 2: lock screen, live UI and schedules
 
 - Live notification with actions, the Android 16 Live Update, the run screen with a live map (MapLibre +
   OpenFreeMap).
+- Schedules: editor, picker on the Run tab, countdown on screen and lock screen, the change alarms.
 
 ### Phase 3: history
 
