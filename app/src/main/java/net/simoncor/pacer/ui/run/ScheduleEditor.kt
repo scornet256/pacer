@@ -1,5 +1,7 @@
 package net.simoncor.pacer.ui.run
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,17 +25,26 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.util.UUID
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import net.simoncor.pacer.R
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.Schedule
@@ -69,29 +80,14 @@ fun ScheduleEditor(
                 stringResource(if (initial == null) R.string.schedule_new else R.string.schedule_edit),
                 style = MaterialTheme.typography.titleLarge,
             )
-            Stepper(stringResource(R.string.schedule_repeats), repeats.toString(), {
-                repeats =
-                    (repeats - 1).coerceAtLeast(1)
-            }) {
-                repeats = (repeats + 1).coerceAtMost(30)
+            Stepper(stringResource(R.string.schedule_repeats), repeats.toString()) { up, _ ->
+                val next = (if (up) repeats + 1 else repeats - 1).coerceIn(REPEATS)
+                (next != repeats).also { repeats = next }
             }
-            Stepper(stringResource(R.string.schedule_run), clock(run), { run = stepDown(run, 15) }) {
-                run = stepUp(run).coerceAtMost(3600)
-            }
-            Stepper(stringResource(R.string.schedule_walk), clock(walk), { walk = (walk - 15).coerceAtLeast(0) }) {
-                walk = (walk + 15).coerceAtMost(600)
-            }
-            Stepper(stringResource(R.string.schedule_warmup), clock(warmup), {
-                warmup = (warmup - 60).coerceAtLeast(0)
-            }) {
-                warmup = (warmup + 60).coerceAtMost(900)
-            }
-            Stepper(stringResource(R.string.schedule_cooldown), clock(cooldown), {
-                cooldown =
-                    (cooldown - 60).coerceAtLeast(0)
-            }) {
-                cooldown = (cooldown + 60).coerceAtMost(900)
-            }
+            TimeStepper(stringResource(R.string.schedule_run), run, RUN_RANGE) { run = it }
+            TimeStepper(stringResource(R.string.schedule_walk), walk, WALK_RANGE) { walk = it }
+            TimeStepper(stringResource(R.string.schedule_warmup), warmup, EASY_RANGE) { warmup = it }
+            TimeStepper(stringResource(R.string.schedule_cooldown), cooldown, EASY_RANGE) { cooldown = it }
             Text(
                 "${draft.label} · " + stringResource(R.string.schedule_total, clock(draft.totalSeconds)),
                 style = MaterialTheme.typography.titleMedium,
@@ -113,18 +109,57 @@ fun ScheduleEditor(
     }
 }
 
+private val REPEATS = 1..30
+private val RUN_RANGE = 10..3600
+private val WALK_RANGE = 0..600
+
+// Warm-up and cool-down.
+private val EASY_RANGE = 0..900
+
+// A held button repeats after this long, then every REPEAT_MS.
+private const val HOLD_DELAY_MS = 400L
+private const val REPEAT_MS = 180L
+
 private fun clock(seconds: Int) = Formatter.clock(seconds * 1000L)
 
-// Seconds up to five minutes, whole minutes above.
-private fun stepUp(s: Int) = if (s < 300) s + 15 else s + 60
+/**
+ * How far a time stepper moves: a tap and the first five repeats of a hold by 10 s, the next five by a minute and
+ * from then on by five minutes, so an hour takes a few seconds of holding instead of a hundred taps. A bigger step
+ * lands on a round value (3:20 goes to 4:00, then 5:00).
+ */
+internal object StepRamp {
+    fun size(step: Int): Int = when {
+        step <= 5 -> 10
+        step <= 10 -> 60
+        else -> 300
+    }
 
-private fun stepDown(s: Int, min: Int) = (if (s <= 300) s - 15 else s - 60).coerceAtLeast(min)
+    /** [value] moved one [step] up or down, snapped to that step's size and kept within [range]. */
+    fun next(value: Int, step: Int, up: Boolean, range: IntRange): Int {
+        val size = size(step)
+        val moved = if (up) (value.floorDiv(size) + 1) * size else (value - 1).floorDiv(size) * size
+        return moved.coerceIn(range)
+    }
+}
 
 @Composable
-private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+private fun TimeStepper(label: String, seconds: Int, range: IntRange, onChange: (Int) -> Unit) {
+    Stepper(label, clock(seconds)) { up, step ->
+        val next = StepRamp.next(seconds, step, up, range)
+        (next != seconds).also { onChange(next) }
+    }
+}
+
+/**
+ * A label with minus and plus buttons around [value]. [onStep] gets the direction and the step number: 1 for a tap
+ * or the first repeat of a hold, counting up while the button stays down. It returns whether the value changed; at
+ * a limit it does not, and a hold stops repeating.
+ */
+@Composable
+private fun Stepper(label: String, value: String, onStep: (up: Boolean, step: Int) -> Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        FilledTonalIconButton(onClick = onMinus) {
+        RepeatButton(onStep = { onStep(false, it) }) {
             Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.decrease))
         }
         Text(
@@ -134,9 +169,53 @@ private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: (
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = 72.dp),
         )
-        FilledTonalIconButton(onClick = onPlus) {
+        RepeatButton(onStep = { onStep(true, it) }) {
             Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.increase))
         }
         Spacer(Modifier.width(4.dp))
     }
+}
+
+/** A tonal icon button that steps once on a tap and keeps stepping, with a haptic tick each time, while held. */
+@Composable
+private fun RepeatButton(onStep: (step: Int) -> Boolean, content: @Composable () -> Unit) {
+    val step by rememberUpdatedState(onStep)
+    val haptics = LocalHapticFeedback.current
+    val interactions = remember { MutableInteractionSource() }
+    // Set once a hold has started repeating, so the click that ends it adds no extra step.
+    val repeated = remember { mutableStateOf(false) }
+
+    LaunchedEffect(interactions) {
+        val scope = this
+        var job: Job? = null
+        interactions.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    job?.cancel()
+                    job = scope.launch {
+                        delay(HOLD_DELAY_MS)
+                        repeated.value = true
+                        var n = 1
+                        while (step(n++)) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                            delay(REPEAT_MS)
+                        }
+                    }
+                }
+
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    job?.cancel()
+                    repeated.value = false
+                }
+            }
+        }
+    }
+
+    FilledTonalIconButton(
+        onClick = {
+            if (!repeated.value && step(1)) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        },
+        interactionSource = interactions,
+        content = content,
+    )
 }
