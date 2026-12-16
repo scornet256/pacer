@@ -51,6 +51,7 @@ import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Split
 import net.simoncor.pacer.domain.Splits
+import net.simoncor.pacer.domain.Steps
 import net.simoncor.pacer.domain.Units
 import net.simoncor.pacer.ui.LocalFormatter
 
@@ -116,6 +117,7 @@ private fun DetailBody(detail: RunDetail) {
             )
         }
 
+        val steps = remember(detail) { Steps.total(detail.points) }
         StatGrid(
             listOf(
                 Stat(stringResource(R.string.stat_distance), format.distance(run.totalDistanceM), Accent.TERTIARY),
@@ -127,6 +129,11 @@ private fun DetailBody(detail: RunDetail) {
                     if (run.breakCount == 0) "0" else "${run.breakCount} · ${Formatter.clock(run.breakTimeMs)}",
                 ),
                 Stat(stringResource(R.string.stat_walked), format.distance(run.walkDistanceM)),
+                Stat(stringResource(R.string.stat_steps), steps?.let { "%,d".format(it) } ?: "–"),
+                Stat(
+                    stringResource(R.string.stat_step_length),
+                    steps?.takeIf { it > 0 }?.let { format.stepLength(run.totalDistanceM / it) } ?: "–",
+                ),
             ),
         )
 

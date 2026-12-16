@@ -160,6 +160,8 @@
     <string name="stat_moving">Running time</string>
     <string name="stat_breaks">Breaks</string>
     <string name="stat_walked">Walked</string>
+    <string name="stat_steps">Steps</string>
+    <string name="stat_step_length">Step length</string>
     <string name="section_intervals">Intervals</string>
     <string name="section_splits">Splits</string>
     <string name="section_graphs">Graphs</string>

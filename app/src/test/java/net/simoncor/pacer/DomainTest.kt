@@ -8,8 +8,11 @@ import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Splits
+import net.simoncor.pacer.domain.Steps
+import net.simoncor.pacer.domain.TrackPoint
 import net.simoncor.pacer.domain.Units
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,6 +28,21 @@ class DomainTest {
     @Test
     fun distanceOfOneDegreeLatitude() {
         assertEquals(111_195.0, Geo.distanceM(LatLon(52.0, 4.6), LatLon(53.0, 4.6)), 50.0)
+    }
+
+    @Test
+    fun stepsFromCadence() {
+        fun point(second: Int, cadence: Float?) =
+            TrackPoint(second * 1000L, LatLon(52.0, 5.0), 5f, 3f, 0, cadenceSpm = cadence)
+        // Ten minutes at 170 steps a minute.
+        assertEquals(1700, Steps.total((0..600).map { point(it, 170f) }))
+        // A two-minute GPS gap counts as at most 30 seconds.
+        val gap = listOf(point(0, 160f), point(120, 160f))
+        assertEquals(80, Steps.total(gap))
+        // No step sensor: no count.
+        assertNull(Steps.total((0..60).map { point(it, null) }))
+        assertEquals("1.02 m", Formatter(Units.METRIC).stepLength(1.02))
+        assertEquals("3.3 ft", Formatter(Units.IMPERIAL).stepLength(1.0))
     }
 
     @Test

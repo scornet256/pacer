@@ -1,5 +1,7 @@
 package net.simoncor.pacer.domain
 
+import kotlin.math.roundToInt
+
 enum class SegmentType { RUN, WALK, STAND }
 
 data class TrackPoint(
@@ -40,6 +42,26 @@ data class RecordedRun(
     val movingTimeMs: Long get() = segments.filter { it.type == SegmentType.RUN }.sumOf { it.durationMs }
     val breakTimeMs: Long get() = segments.filter { it.type != SegmentType.RUN }.sumOf { it.durationMs }
     val totalDistanceM: Double get() = segments.sumOf { it.distanceM }
+}
+
+/**
+ * Steps over a run, added up from the cadence sampled at each track point (about once a second), so runs recorded
+ * before steps were shown get a count too. Null when the run has no cadence, i.e. the phone has no step sensor.
+ */
+object Steps {
+    /** A longer gap between points counts as this long, so one lost stretch of GPS cannot inflate the total. */
+    private const val MAX_GAP_MS = 30_000L
+
+    fun total(points: List<TrackPoint>): Int? {
+        if (points.none { it.cadenceSpm != null }) return null
+        var steps = 0.0
+        points.zipWithNext { a, b ->
+            val cadence = listOfNotNull(a.cadenceSpm, b.cadenceSpm).takeIf { it.isNotEmpty() }?.average()
+                ?: return@zipWithNext
+            steps += cadence * (b.time - a.time).coerceIn(0, MAX_GAP_MS) / 60_000.0
+        }
+        return steps.roundToInt()
+    }
 }
 
 data class Split(val number: Int, val distanceM: Double, val durationMs: Long)
