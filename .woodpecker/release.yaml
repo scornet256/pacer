@@ -40,7 +40,7 @@ steps:
   # forgejo release with the apk and a changelog from the conventional commits
   - name: "release"
     # renovate: datasource=docker depName=docker.io/goreleaser/goreleaser
-    image: "cr.simoncor.net/dockerhub/goreleaser/goreleaser:v2.20.3"
+    image: "cr.simoncor.net/dockerhub/goreleaser/goreleaser:v2.20.6"
     depends_on:
       - "sbom"
     environment:
