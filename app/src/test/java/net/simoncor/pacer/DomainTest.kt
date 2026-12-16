@@ -5,6 +5,9 @@ import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.Geo
 import net.simoncor.pacer.domain.LatLon
+import net.simoncor.pacer.domain.PlanWalks
+import net.simoncor.pacer.domain.Schedule
+import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Splits
@@ -87,5 +90,28 @@ class DomainTest {
         assertEquals(6, run.segments.count { it.type == SegmentType.WALK && it.durationMs == 90_000L })
         assertEquals(4700.0, run.runDistanceM + run.walkDistanceM, 1.0)
         assertEquals(33 * 60_000L + 30_000L, run.endTime - run.startTime)
+    }
+
+    /** The first outdoor run (2026-12-16): 1:00 warm-up, 5 × 3:30 / 1:30, stopped after 14 minutes. */
+    @Test
+    fun plannedWalksAreNotBreaks() {
+        val plan = Schedule("p", repeats = 5, runSeconds = 210, walkSeconds = 90, warmupSeconds = 60)
+        fun seg(i: Int, type: SegmentType, from: Double, to: Double) =
+            Segment(i, type, (from * 1000).toLong(), (to * 1000).toLong(), 0.0, auto = true)
+        val segments = listOf(
+            seg(0, SegmentType.WALK, 0.0, 69.7),
+            seg(1, SegmentType.RUN, 69.7, 276.2),
+            seg(2, SegmentType.WALK, 276.2, 369.6),
+            seg(3, SegmentType.RUN, 369.6, 576.2),
+            seg(4, SegmentType.WALK, 576.2, 671.1),
+            seg(5, SegmentType.RUN, 671.1, 832.0),
+            seg(6, SegmentType.WALK, 832.0, 841.0),
+        )
+        // Only the walk before Stop, in the middle of run 3, was a break.
+        assertEquals(listOf(6), PlanWalks.breaks(segments, 0, plan).map { it.index })
+        // Without the plan every walk counts, as before.
+        assertEquals(4, PlanWalks.breaks(segments, 0, null).size)
+        // Standing still where the plan says run is a break too.
+        assertEquals(1, PlanWalks.breaks(listOf(seg(0, SegmentType.STAND, 100.0, 130.0)), 0, plan).size)
     }
 }

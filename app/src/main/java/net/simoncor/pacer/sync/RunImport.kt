@@ -85,6 +85,7 @@ object RunImport {
             },
             isDemo = doc.demo,
             schedule = doc.schedule,
+            plan = doc.plan,
         )
     }.getOrNull()
 

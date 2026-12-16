@@ -1,11 +1,13 @@
 package net.simoncor.pacer.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.encodeToString
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
 import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.TrackPoint
+import net.simoncor.pacer.sync.PacerJson
 
 /** A stored run with its track, for the detail screen. */
 data class RunDetail(val run: RunEntity, val points: List<TrackPoint>, val segments: List<Segment>)
@@ -43,12 +45,13 @@ class RunRepository(private val dao: RunDao) {
             walkDistanceM = run.walkDistanceM,
             movingTimeMs = run.movingTimeMs,
             breakTimeMs = run.breakTimeMs,
-            breakCount = run.segments.count { it.type != SegmentType.RUN },
+            breakCount = run.breakCount,
             isDemo = run.isDemo,
             createdAt = now,
             updatedAt = now,
             syncState = if (run.isDemo) SyncState.LOCAL.name else SyncState.PENDING.name,
             schedule = run.schedule,
+            plan = run.plan?.let { PacerJson.encodeToString(it) },
         ),
         points = run.points.map {
             TrackPointEntity(

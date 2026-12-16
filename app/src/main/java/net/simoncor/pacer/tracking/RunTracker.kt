@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import net.simoncor.pacer.domain.Geo
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
+import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.TrackPoint
@@ -270,13 +271,14 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
         )
     }
 
-    fun finish(end: Long, schedule: String?): RecordedRun = assemble(id, startTime, end, points, segments, schedule)
+    fun finish(end: Long, plan: Schedule?): RecordedRun = assemble(id, startTime, end, points, segments, plan)
 
-    fun checkpoint(now: Long, schedule: String?) = Checkpoint(
+    fun checkpoint(now: Long, plan: Schedule?) = Checkpoint(
         id = id,
         startTime = startTime,
         lastTime = now,
-        schedule = schedule,
+        schedule = plan?.label,
+        plan = plan,
         segments = segments.toList(),
         t = points.map { it.time },
         lat = points.map { it.position.lat },
@@ -317,6 +319,8 @@ data class Checkpoint(
     val segment: List<Int>,
     val altitudeM: List<Double?>,
     val cadenceSpm: List<Float?>,
+    /** Added in v0.16.0; older checkpoints have only the label. */
+    val plan: Schedule? = null,
 ) {
     fun toRun(): RecordedRun = assemble(
         id = id,
@@ -334,6 +338,7 @@ data class Checkpoint(
             )
         },
         open = segments,
+        plan = plan,
         schedule = schedule,
     )
 }
@@ -348,7 +353,8 @@ fun assemble(
     end: Long,
     points: List<TrackPoint>,
     open: List<OpenSegment>,
-    schedule: String?,
+    plan: Schedule?,
+    schedule: String? = plan?.label,
 ): RecordedRun {
     val kept = mutableListOf<OpenSegment>()
     val remap = IntArray(open.size)
@@ -382,5 +388,6 @@ fun assemble(
         points = newPoints,
         segments = segments,
         schedule = schedule,
+        plan = plan,
     )
 }

@@ -105,3 +105,24 @@ object ScheduleClock {
         return events.filter { it.first in (fromMs + 1)..toMs }.sortedBy { it.first }.map { it.second }
     }
 }
+
+/**
+ * Walking the plan asks for (warm-up, walk blocks, cool-down) is not a break: only stopping or walking where the plan
+ * says run is. A segment counts as planned when at least half of it falls in such blocks, which leaves room for the
+ * few seconds the break detection needs after each cue.
+ */
+object PlanWalks {
+    fun isPlanned(segment: Segment, runStart: Long, plan: Schedule?): Boolean {
+        if (plan == null || segment.type == SegmentType.RUN || segment.durationMs <= 0) return false
+        val overlap = plan.blocks.filter { it.type != BlockType.RUN }.sumOf { block ->
+            val from = maxOf(segment.startTime, runStart + block.startS * 1000L)
+            val to = minOf(segment.endTime, runStart + block.endS * 1000L)
+            (to - from).coerceAtLeast(0)
+        }
+        return overlap * 2 >= segment.durationMs
+    }
+
+    /** The segments that were breaks: off the run and not asked for by the plan. */
+    fun breaks(segments: List<Segment>, runStart: Long, plan: Schedule?): List<Segment> =
+        segments.filter { it.type != SegmentType.RUN && !isPlanned(it, runStart, plan) }
+}

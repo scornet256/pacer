@@ -11,7 +11,7 @@ import net.simoncor.pacer.data.RunEntity
 import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
-import net.simoncor.pacer.domain.SegmentType
+import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.sync.ExportBundle
 import net.simoncor.pacer.sync.MetricsExport
 import net.simoncor.pacer.sync.PacerJson
@@ -39,11 +39,12 @@ class SyncTest {
             walkDistanceM = run.walkDistanceM,
             movingTimeMs = run.movingTimeMs,
             breakTimeMs = run.breakTimeMs,
-            breakCount = run.segments.count { it.type != SegmentType.RUN },
+            breakCount = run.breakCount,
             isDemo = run.isDemo,
             createdAt = 0,
             updatedAt = 0,
             schedule = run.schedule,
+            plan = run.plan?.let { PacerJson.encodeToString(it) },
         ),
         points = run.points,
         segments = run.segments,
@@ -86,7 +87,8 @@ class SyncTest {
 
     @Test
     fun importRoundTripsAnExport() {
-        val runs = DemoRuns(loop).defaults().map { it.copy(schedule = "7 × 3:30 / 1:30") }
+        val schedule = Schedule("p", repeats = 7, runSeconds = 210, walkSeconds = 90, warmupSeconds = 60)
+        val runs = DemoRuns(loop).defaults().map { it.copy(schedule = schedule.label, plan = schedule) }
         val bundle = ExportBundle(
             exportedAt = "2026-12-16T12:00:00Z",
             deviceId = "d",
@@ -104,6 +106,7 @@ class SyncTest {
             assertEquals(original.segments, imported.segments)
             assertEquals(original.points, imported.points)
             assertEquals(original.schedule, imported.schedule)
+            assertEquals(schedule, imported.plan)
             assertEquals(original.isDemo, imported.isDemo)
         }
     }

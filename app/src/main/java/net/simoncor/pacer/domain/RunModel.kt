@@ -36,11 +36,17 @@ data class RecordedRun(
     val isDemo: Boolean = false,
     /** The schedule's label when the run followed one, e.g. "7 × 3:30 / 1:30". */
     val schedule: String? = null,
+    /** The whole plan, warm-up and cool-down included; null for a free run and for runs saved before v0.16.0. */
+    val plan: Schedule? = null,
 ) {
     val runDistanceM: Double get() = segments.filter { it.type == SegmentType.RUN }.sumOf { it.distanceM }
     val walkDistanceM: Double get() = segments.filter { it.type == SegmentType.WALK }.sumOf { it.distanceM }
     val movingTimeMs: Long get() = segments.filter { it.type == SegmentType.RUN }.sumOf { it.durationMs }
-    val breakTimeMs: Long get() = segments.filter { it.type != SegmentType.RUN }.sumOf { it.durationMs }
+
+    /** Stops and off-plan walks; the walks the plan asked for are not breaks. */
+    val breaks: List<Segment> get() = PlanWalks.breaks(segments, startTime, plan)
+    val breakTimeMs: Long get() = breaks.sumOf { it.durationMs }
+    val breakCount: Int get() = breaks.size
     val totalDistanceM: Double get() = segments.sumOf { it.distanceM }
 }
 

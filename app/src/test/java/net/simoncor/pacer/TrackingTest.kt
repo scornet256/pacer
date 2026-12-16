@@ -134,10 +134,12 @@ class TrackingTest {
         assertEquals(SegmentType.WALK, tracker.state)
         tracker.toggleBreak(50_000)
         feed(tracker, 50_000, List(30) { 3.0 }, at)
-        val run = tracker.finish(80_000, "x")
+        val plan = Schedule("p", repeats = 2, runSeconds = 30, walkSeconds = 20)
+        val run = tracker.finish(80_000, plan)
         assertEquals(listOf(SegmentType.RUN, SegmentType.WALK, SegmentType.RUN), run.segments.map { it.type })
         assertTrue(run.segments.none { it.auto })
-        assertEquals("x", run.schedule)
+        assertEquals(plan.label, run.schedule)
+        assertEquals(plan, run.plan)
     }
 
     @Test
@@ -155,11 +157,13 @@ class TrackingTest {
     fun checkpointRestoresTheRun() {
         val tracker = RunTracker(startTime = 0)
         feed(tracker, 0, List(90) { 3.0 }, LatLon(52.3, 4.65))
-        val restored = tracker.checkpoint(90_000, "7 × 3:30 / 1:30").toRun()
-        val direct = tracker.finish(90_000, "7 × 3:30 / 1:30")
+        val plan = Schedule("p", repeats = 7, runSeconds = 210, walkSeconds = 90, warmupSeconds = 60)
+        val restored = tracker.checkpoint(90_000, plan).toRun()
+        val direct = tracker.finish(90_000, plan)
         assertEquals(direct.totalDistanceM, restored.totalDistanceM, 0.01)
         assertEquals(direct.points.size, restored.points.size)
         assertEquals(direct.id, restored.id)
+        assertEquals(plan, restored.plan)
     }
 
     @Test

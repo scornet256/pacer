@@ -27,6 +27,8 @@ data class RunEntity(
     val syncState: String = SyncState.LOCAL.name,
     /** Label of the schedule the run followed, if any. Added in database version 2. */
     val schedule: String? = null,
+    /** The whole plan as JSON (see [net.simoncor.pacer.domain.Schedule]). Added in database version 3. */
+    val plan: String? = null,
 ) {
     val totalDistanceM: Double get() = runDistanceM + walkDistanceM
     val durationMs: Long get() = endTime - startTime

@@ -201,12 +201,17 @@ private fun LiveRunScreen(live: LiveRun) {
     }
 }
 
-/** Break state first, then where the plan is: "Run 3 of 7", "Break (auto)", "Free run". */
+/**
+ * Where the plan is ("Run 3 of 7", "Walk 2 of 6"), or the break state when the runner is off plan: a manual break,
+ * or an automatic one where the plan says run. Walking in a planned walk is the plan, not a break.
+ */
 @Composable
 private fun liveTitle(live: LiveRun): String {
     val stats = live.stats
     val position = live.position
+    val plannedWalk = position != null && position.block.type != BlockType.RUN && stats.autoState
     return when {
+        plannedWalk -> blockTitle(position.block, position.runs)
         stats.state == SegmentType.STAND -> stringResource(R.string.state_standing)
         stats.state != SegmentType.RUN && stats.autoState -> stringResource(R.string.state_auto_break)
         stats.state != SegmentType.RUN -> stringResource(R.string.state_break)

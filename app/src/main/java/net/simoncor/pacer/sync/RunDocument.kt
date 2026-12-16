@@ -2,8 +2,10 @@ package net.simoncor.pacer.sync
 
 import java.time.Instant
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import net.simoncor.pacer.data.RunDetail
+import net.simoncor.pacer.domain.Schedule
 
 /**
  * The wire and backup format of a run: everything needed to rebuild it on another device or
@@ -18,6 +20,8 @@ data class RunDocument(
     val name: String? = null,
     val demo: Boolean = false,
     val schedule: String? = null,
+    /** The whole plan, warm-up and cool-down included; absent for free runs and runs saved before v0.16.0. */
+    val plan: Schedule? = null,
     val summary: Summary,
     val segments: List<SegmentDoc>,
     val track: Track,
@@ -73,6 +77,7 @@ data class RunDocument(
                 name = run.name,
                 demo = run.isDemo,
                 schedule = run.schedule,
+                plan = run.plan?.let { runCatching { PacerJson.decodeFromString<Schedule>(it) }.getOrNull() },
                 summary = Summary(
                     distanceM = run.totalDistanceM,
                     runDistanceM = run.runDistanceM,
