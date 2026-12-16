@@ -19,6 +19,8 @@ data class Fix(
     val accuracyM: Float,
     val speedMps: Float? = null,
     val altitudeM: Double? = null,
+    /** For the debug log: how far off the receiver thinks [altitudeM] may be. */
+    val verticalAccuracyM: Float? = null,
 )
 
 @Serializable
@@ -69,6 +71,7 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
             "reported" to fix.speedMps,
             "speed" to speed,
             "alt" to fix.altitudeM,
+            "alt_acc" to fix.verticalAccuracyM,
             "result" to result,
         ),
     )

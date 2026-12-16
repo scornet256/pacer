@@ -248,6 +248,7 @@ private fun Charts(detail: RunDetail, format: Formatter) {
                 color = MaterialTheme.colorScheme.secondary,
                 label = { "%.0f m".format(it) },
                 summary = "%.0f m".format(altitudeValues.max() - altitudeValues.min()),
+                minSpan = ELEVATION_MIN_SPAN_M,
             )
         }
         Text(
@@ -336,3 +337,6 @@ private fun SplitRow(split: Split, format: Formatter, unitM: Double, fastest: Do
         Text(format.pace(split.distanceM, split.durationMs), fontWeight = FontWeight.Medium)
     }
 }
+
+// The elevation graph shows at least this much height, so flat runs look flat.
+private const val ELEVATION_MIN_SPAN_M = 30.0

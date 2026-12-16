@@ -37,11 +37,18 @@ fun MetricChart(
     label: (Double) -> String,
     summary: String,
     invert: Boolean = false,
+    minSpan: Double = 0.0,
 ) {
     val values = samples.mapNotNull { it.value }
     if (values.size < 2 || end <= start) return
     var low = values.min()
     var high = values.max()
+    // A small range is not stretched over the whole height: a few metres of GPS noise should look flat.
+    if (high - low < minSpan) {
+        val middle = (high + low) / 2
+        low = middle - minSpan / 2
+        high = middle + minSpan / 2
+    }
     val pad = ((high - low) * 0.12).coerceAtLeast(0.5)
     low -= pad
     high += pad

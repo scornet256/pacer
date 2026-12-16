@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -15,19 +16,24 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
+import android.location.altitude.AltitudeConverter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.RequiresApi
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -80,9 +86,16 @@ class TrackingService : Service() {
     private val cues by lazy { CuePlayer(this) }
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
 
+    // Fixes arrive on their own thread: the sea-level conversion reads its model from disk, which the main thread
+    // must not do. The tracker itself only ever runs on the main thread.
+    private var locationThread: HandlerThread? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
-            result.locations.forEach { onLocation(it) }
+            result.locations.forEach { location ->
+                addSeaLevelAltitude(location)
+                mainHandler.post { onLocation(location) }
+            }
         }
     }
 
@@ -206,7 +219,19 @@ class TrackingService : Service() {
             .setMinUpdateIntervalMillis(1000)
             .setWaitForAccurateLocation(false)
             .build()
-        fused.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+        val thread = HandlerThread("pacer-location").apply { start() }
+        locationThread = thread
+        fused.requestLocationUpdates(request, locationCallback, thread.looper)
+    }
+
+    /**
+     * GPS gives height above the ellipsoid, which in the Netherlands is about 43 m above sea level. Android 14 and
+     * newer convert it with an offline geoid model; this runs on the location thread.
+     */
+    private fun addSeaLevelAltitude(location: Location) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        if (!location.hasAltitude() || location.hasMslAltitude()) return
+        SeaLevel.add(this, location)
     }
 
     private fun startSteps() {
@@ -221,9 +246,13 @@ class TrackingService : Service() {
         val now = System.currentTimeMillis()
         if (lastFixAt > 0 && now - lastFixAt > FIX_GAP_MS) trace?.event("fix_gap", mapOf("ms" to now - lastFixAt))
         lastFixAt = now
+        // GPS height is only worth keeping once the receiver trusts it; the first minute is often tens of metres off.
+        val vertical = if (location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null
         val altitude = when {
+            vertical != null && vertical > MAX_VERTICAL_ACCURACY_M -> null
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && location.hasMslAltitude() ->
                 location.mslAltitudeMeters
+            // Without the conversion (Android 13 and older) this is height above the GPS ellipsoid, not sea level.
             location.hasAltitude() -> location.altitude
             else -> null
         }
@@ -234,6 +263,7 @@ class TrackingService : Service() {
                 accuracyM = if (location.hasAccuracy()) location.accuracy else 99f,
                 speedMps = if (location.hasSpeed()) location.speed else null,
                 altitudeM = altitude,
+                verticalAccuracyM = vertical,
             ),
         )
     }
@@ -332,6 +362,8 @@ class TrackingService : Service() {
         ticker?.cancel()
         settingsJob?.cancel()
         fused.removeLocationUpdates(locationCallback)
+        locationThread?.quitSafely()
+        locationThread = null
         getSystemService(SensorManager::class.java).unregisterListener(stepListener)
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
@@ -444,6 +476,7 @@ class TrackingService : Service() {
         const val ACTION_BREAK = "net.simoncor.pacer.BREAK"
         const val ACTION_STOP = "net.simoncor.pacer.STOP"
         const val EXTRA_SCHEDULE = "schedule"
+        private const val MAX_VERTICAL_ACCURACY_M = 10f
         private const val CHANNEL_ID = "run_live"
         private const val OLD_CHANNEL_ID = "run"
         private const val NOTIFICATION_ID = 1
@@ -455,5 +488,21 @@ class TrackingService : Service() {
 
         // Notification.Builder#setRequestPromotedOngoing is not in the API 36 stubs yet; this is the extra it sets.
         private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+private object SeaLevel {
+    private val converter by lazy { AltitudeConverter() }
+
+    fun add(context: Context, location: Location) {
+        try {
+            converter.addMslAltitudeToLocation(context, location)
+        } catch (e: IOException) {
+            // No model: the fix keeps its ellipsoid height.
+            Log.w("Pacer", "Sea-level altitude unavailable", e)
+        } catch (e: IllegalArgumentException) {
+            Log.w("Pacer", "Sea-level altitude unavailable", e)
+        }
     }
 }
