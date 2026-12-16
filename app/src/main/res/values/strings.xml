@@ -101,6 +101,19 @@
     <string name="speed_pace">Pace</string>
     <string name="speed_speed">Speed</string>
     <string name="settings_demo">Demo runs</string>
+    <plurals name="history_delete_title">
+        <item quantity="one">Delete this run?</item>
+        <item quantity="other">Delete %1$d runs?</item>
+    </plurals>
+    <plurals name="history_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="history_delete_text">The route and stats are removed from Pacer. Runs already shared with Health Connect stay there.</string>
+    <string name="history_delete">Delete</string>
+    <string name="history_cancel">Cancel</string>
+    <string name="history_select_all">Select all</string>
+    <string name="history_close_selection">Close selection</string>
     <plurals name="demo_present">
         <item quantity="one">%1$d demo run in your history, marked as demo.</item>
         <item quantity="other">%1$d demo runs in your history, marked as demo.</item>

@@ -78,6 +78,8 @@ class RunRepository(private val dao: RunDao) {
 
     suspend fun deleteDemoRuns() = dao.deleteDemoRuns()
 
+    suspend fun delete(ids: Collection<Long>) = dao.deleteRuns(ids.toList())
+
     /** Every run with its track, oldest first; for export and backup. */
     suspend fun allDetails(): List<RunDetail> = dao.allRuns().map { detail(it) }
 

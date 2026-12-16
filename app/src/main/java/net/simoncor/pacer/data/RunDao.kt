@@ -35,6 +35,10 @@ interface RunDao {
     @Query("SELECT COUNT(*) FROM runs WHERE isDemo = 1")
     fun observeDemoCount(): Flow<Int>
 
+    /** Deletes runs; their track points and segments go with them (cascade). */
+    @Query("DELETE FROM runs WHERE id IN (:ids)")
+    suspend fun deleteRuns(ids: List<Long>)
+
     @Query("DELETE FROM runs WHERE isDemo = 1")
     suspend fun deleteDemoRuns()
 
