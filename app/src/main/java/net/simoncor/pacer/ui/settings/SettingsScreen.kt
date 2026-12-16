@@ -23,14 +23,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -67,7 +63,6 @@ import net.simoncor.pacer.R
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Units
 import net.simoncor.pacer.health.HealthConnect
-import net.simoncor.pacer.sensors.SensorCheck
 import net.simoncor.pacer.sensors.sensorReport
 import net.simoncor.pacer.settings.AlarmMode
 import net.simoncor.pacer.settings.ClockFormat
@@ -130,43 +125,6 @@ fun SettingsScreen() {
             )
         }
 
-        SettingsCard(stringResource(R.string.settings_running)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.auto_breaks), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.auto_breaks_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.width(16.dp))
-                Switch(
-                    checked = settings.autoBreaks,
-                    onCheckedChange = { scope.launch { app.settings.setAutoBreaks(it) } },
-                )
-            }
-            Text(
-                stringResource(R.string.settings_alarms),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Choice(
-                options = AlarmMode.entries,
-                selected = settings.alarms,
-                label = {
-                    stringResource(
-                        when (it) {
-                            AlarmMode.BOTH -> R.string.alarms_both
-                            AlarmMode.SOUND -> R.string.alarms_sound
-                            AlarmMode.VIBRATION -> R.string.alarms_vibration
-                        },
-                    )
-                },
-                onSelect = { scope.launch { app.settings.setAlarms(it) } },
-            )
-        }
-
         SettingsCard(stringResource(R.string.settings_units)) {
             Choice(
                 options = Units.entries,
@@ -210,11 +168,22 @@ fun SettingsScreen() {
             )
         }
 
-        SettingsCard(stringResource(R.string.settings_ready)) {
-            ReadinessChecks()
-        }
-
-        SettingsCard(stringResource(R.string.settings_breaks)) {
+        SettingsCard(stringResource(R.string.settings_running)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.auto_breaks), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.auto_breaks_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Switch(
+                    checked = settings.autoBreaks,
+                    onCheckedChange = { scope.launch { app.settings.setAutoBreaks(it) } },
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.stretch_tips), style = MaterialTheme.typography.bodyLarge)
@@ -233,6 +202,33 @@ fun SettingsScreen() {
             if (settings.stretchTips) {
                 TextButton(onClick = { showStretches = true }) { Text(stringResource(R.string.stretch_preview)) }
             }
+            Text(
+                stringResource(R.string.settings_alarms),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Choice(
+                options = AlarmMode.entries,
+                selected = settings.alarms,
+                label = {
+                    stringResource(
+                        when (it) {
+                            AlarmMode.BOTH -> R.string.alarms_both
+                            AlarmMode.SOUND -> R.string.alarms_sound
+                            AlarmMode.VIBRATION -> R.string.alarms_vibration
+                        },
+                    )
+                },
+                onSelect = { scope.launch { app.settings.setAlarms(it) } },
+            )
+        }
+
+        SettingsCard(stringResource(R.string.settings_permissions)) {
+            PermissionRows()
+        }
+
+        SettingsCard(stringResource(R.string.sensors_title)) {
+            SensorRows(sensors)
         }
 
         SettingsCard(stringResource(R.string.settings_backup)) {
@@ -269,10 +265,6 @@ fun SettingsScreen() {
             FilledTonalButton(onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") }) {
                 Text(stringResource(R.string.backup_export))
             }
-        }
-
-        SettingsCard(stringResource(R.string.sensors_title)) {
-            sensors.forEach { SensorRow(it) }
         }
 
         SettingsCard(stringResource(R.string.settings_demo)) {
@@ -391,24 +383,5 @@ private fun <T> Choice(options: List<T>, selected: T, label: @Composable (T) -> 
                 Text(label(option))
             }
         }
-    }
-}
-
-@Composable
-private fun SensorRow(sensor: SensorCheck) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        val icon = if (sensor.present) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircleOutline
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = if (sensor.present) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        )
-        Spacer(Modifier.size(12.dp))
-        Text(text = sensor.name, modifier = Modifier.weight(1f))
-        Text(
-            text = stringResource(if (sensor.present) R.string.sensor_present else R.string.sensor_missing),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
