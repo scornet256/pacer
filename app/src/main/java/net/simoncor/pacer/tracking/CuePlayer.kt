@@ -13,15 +13,13 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import kotlin.math.PI
-import kotlin.math.min
-import kotlin.math.sin
 import net.simoncor.pacer.domain.Cue
 import net.simoncor.pacer.settings.AlarmMode
 
 /**
- * The only sounds Pacer makes: a rising two-tone to start running, a falling one for a break, three notes when the
- * schedule is done, and a short tick in the last seconds before a change. Each comes with a vibration pattern.
+ * The only sounds Pacer makes: a rising chime to start running, a falling one for a walk, a four-note chime when the
+ * schedule is done, and a soft tick in each of the last seconds before a change. Each comes with a vibration
+ * pattern. The sounds are synthesised by [Chime].
  */
 class CuePlayer(private val context: Context) {
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -45,13 +43,7 @@ class CuePlayer(private val context: Context) {
     }
 
     private fun tone(cue: Cue) {
-        val notes = when (cue) {
-            Cue.RUN -> listOf(660.0 to 160, 990.0 to 260)
-            Cue.WALK -> listOf(990.0 to 160, 660.0 to 260)
-            Cue.DONE -> listOf(660.0 to 160, 830.0 to 160, 990.0 to 360)
-            Cue.TICK -> listOf(1200.0 to 60)
-        }
-        val pcm = synth(notes)
+        val pcm = Chime.pcm(cue)
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(attributes)
             .build()
@@ -61,7 +53,7 @@ class CuePlayer(private val context: Context) {
             .setAudioFormat(
                 AudioFormat.Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(RATE)
+                    .setSampleRate(Chime.RATE)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build(),
             )
@@ -70,7 +62,7 @@ class CuePlayer(private val context: Context) {
             .build()
         track.write(pcm, 0, pcm.size)
         track.play()
-        val millis = pcm.size * 1000L / RATE
+        val millis = pcm.size * 1000L / Chime.RATE
         handler.postDelayed({
             track.release()
             audio.abandonAudioFocusRequest(focus)
@@ -90,26 +82,5 @@ class CuePlayer(private val context: Context) {
         } else {
             vibrator.vibrate(effect)
         }
-    }
-
-    private fun synth(notes: List<Pair<Double, Int>>): ShortArray {
-        val gap = RATE * 30 / 1000
-        val total = notes.sumOf { RATE * it.second / 1000 + gap }
-        val out = ShortArray(total)
-        var offset = 0
-        for ((freq, ms) in notes) {
-            val n = RATE * ms / 1000
-            val fade = RATE * 8 / 1000
-            for (i in 0 until n) {
-                val envelope = min(1.0, min(i, n - i).toDouble() / fade)
-                out[offset + i] = (sin(2 * PI * freq * i / RATE) * envelope * 0.8 * Short.MAX_VALUE).toInt().toShort()
-            }
-            offset += n + gap
-        }
-        return out
-    }
-
-    private companion object {
-        const val RATE = 44_100
     }
 }

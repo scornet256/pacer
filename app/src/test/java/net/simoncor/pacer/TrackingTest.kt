@@ -7,6 +7,7 @@ import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.domain.ScheduleClock
 import net.simoncor.pacer.domain.SegmentType
+import net.simoncor.pacer.tracking.Chime
 import net.simoncor.pacer.tracking.Fix
 import net.simoncor.pacer.tracking.RunTracker
 import org.junit.Assert.assertEquals
@@ -31,6 +32,19 @@ class TrackingTest {
                 it.type
             },
         )
+    }
+
+    @Test
+    fun chimesAreSoftAndStartWithoutAClick() {
+        Cue.entries.forEach { cue ->
+            val pcm = Chime.pcm(cue)
+            val peak = pcm.maxOf { kotlin.math.abs(it.toInt()) } / Short.MAX_VALUE.toDouble()
+            assertTrue("$cue too loud: $peak", peak <= Chime.PEAK + 0.01)
+            assertTrue("$cue silent", peak > 0.1)
+            assertEquals("$cue starts with a click", 0, pcm.first().toInt())
+            assertTrue("$cue ends with a click", kotlin.math.abs(pcm.last().toInt()) < 200)
+        }
+        assertTrue(Chime.pcm(Cue.TICK).size < Chime.pcm(Cue.RUN).size)
     }
 
     @Test
