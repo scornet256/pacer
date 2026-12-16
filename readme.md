@@ -14,20 +14,14 @@ Your data stays on your phone.
 
 ## Features
 
-- **Interval schedules**, such as 7 × 3:30 run / 1:30 walk, with optional warm-up and cool-down. A countdown on
-  the screen and on the lock screen, a rising tone to run, a falling tone to walk, and ticks in the last seconds.
-- **Recording in the background**: GPS once a second, steps for cadence, with the screen off and the phone in your
-  pocket. An ongoing notification (a Live Update on Android 16) with a Break / Resume button.
-- **Automatic breaks**: walking or standing still counts as a break, detected from cadence and speed. Manual
-  Break / Resume works too.
-- **Run details**: the route on an OpenStreetMap map (running solid, walking dashed), stats, pace (or speed),
-  cadence and elevation graphs with the breaks shaded, intervals and splits.
-- **Stretching tips** during breaks, with animated figures. Can be turned off.
-- **Health Connect**: optionally share finished runs, so Google Fit and other apps see them.
-- **Export** of all runs as JSON, in a format ready for a future sync server ([docs/sync.md](docs/sync.md)).
-- Light and dark theme, metric or imperial, pace or speed, 24-hour or 12-hour clock.
-- Runs survive a crash: the run in progress is saved every few seconds.
-- Settings shows when a newer release is available, with a link to download it.
+- **Automatic break detection**
+- **Export/Import**
+- **Health Connect**
+- **Interval schedules**
+- **Modern ongoing notifications**
+- **Recording in the background**
+- **Run details**
+- **Stretching tips**
 
 The coach (suggestions to change your schedule or pace based on earlier runs) comes next; see
 [docs/plan.md](docs/plan.md).
