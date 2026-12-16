@@ -27,6 +27,7 @@ Your data stays on your phone.
 - **Export** of all runs as JSON, in a format ready for a future sync server ([docs/sync.md](docs/sync.md)).
 - Light and dark theme, metric or imperial, pace or speed, 24-hour or 12-hour clock.
 - Runs survive a crash: the run in progress is saved every few seconds.
+- Settings shows when a newer release is available, with a link to download it.
 
 The coach (suggestions to change your schedule or pace based on earlier runs) comes next; see
 [docs/plan.md](docs/plan.md).
@@ -56,8 +57,8 @@ Tip: set Pacer's battery use to *Unrestricted* in the app settings, so the phone
 ## Privacy
 
 Runs are stored only on the phone. Pacer has no account and sends nothing to a server. The only network traffic is
-for map tiles from [OpenFreeMap](https://openfreemap.org). Health Connect sharing and JSON export happen only when
-you turn them on.
+for map tiles from [OpenFreeMap](https://openfreemap.org), and a check for the latest release on this repo when you
+open Settings. Health Connect sharing and JSON export happen only when you turn them on.
 
 ## Build
 

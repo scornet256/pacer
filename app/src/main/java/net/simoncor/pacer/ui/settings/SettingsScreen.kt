@@ -1,6 +1,7 @@
 package net.simoncor.pacer.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,10 +24,13 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -36,6 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
@@ -288,12 +294,9 @@ fun SettingsScreen() {
             }
         }
 
-        Text(
-            stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
+        SettingsCard(stringResource(R.string.settings_app_version)) {
+            AppVersion()
+        }
     }
 }
 
@@ -383,5 +386,55 @@ private fun <T> Choice(options: List<T>, selected: T, label: @Composable (T) -> 
                 Text(label(option))
             }
         }
+    }
+}
+
+/** The installed version, whether a newer release exists, and links to it and to the source. */
+@Composable
+private fun AppVersion() {
+    val context = LocalContext.current
+    var latest by remember { mutableStateOf<Release?>(null) }
+    var checked by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        latest = latestRelease()
+        checked = true
+    }
+    val current = BuildConfig.VERSION_NAME
+    val update = latest?.takeIf { isNewer(it.version, current) }
+    fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+
+    Column {
+        Text(current, style = MaterialTheme.typography.bodyLarge)
+        // A failed check stays silent: nothing the runner can do about it here.
+        val status = when {
+            !checked -> stringResource(R.string.update_checking)
+            update != null -> stringResource(R.string.update_available, update.version)
+            latest != null -> stringResource(R.string.update_none)
+            else -> null
+        }
+        if (status != null) {
+            Text(
+                status,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (update != null) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        if (update != null) LinkButton(stringResource(R.string.update_download, update.version)) { open(update.url) }
+        LinkButton(stringResource(R.string.source_code)) { open(REPO_URL) }
+    }
+}
+
+@Composable
+private fun LinkButton(text: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 0.dp)) {
+        Text(text)
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
     }
 }
