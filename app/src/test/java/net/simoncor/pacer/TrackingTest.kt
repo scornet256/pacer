@@ -158,12 +158,13 @@ class TrackingTest {
         val tracker = RunTracker(startTime = 0)
         feed(tracker, 0, List(90) { 3.0 }, LatLon(52.3, 4.65))
         val plan = Schedule("p", repeats = 7, runSeconds = 210, walkSeconds = 90, warmupSeconds = 60)
-        val restored = tracker.checkpoint(90_000, plan).toRun()
-        val direct = tracker.finish(90_000, plan)
+        val restored = tracker.checkpoint(90_000, plan, barometer = true).toRun()
+        val direct = tracker.finish(90_000, plan, barometer = true)
         assertEquals(direct.totalDistanceM, restored.totalDistanceM, 0.01)
         assertEquals(direct.points.size, restored.points.size)
         assertEquals(direct.id, restored.id)
         assertEquals(plan, restored.plan)
+        assertTrue(restored.barometer && direct.barometer)
     }
 
     @Test

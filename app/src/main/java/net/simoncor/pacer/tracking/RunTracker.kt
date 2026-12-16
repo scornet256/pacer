@@ -277,14 +277,16 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
         )
     }
 
-    fun finish(end: Long, plan: Schedule?): RecordedRun = assemble(id, startTime, end, points, segments, plan)
+    fun finish(end: Long, plan: Schedule?, barometer: Boolean = false): RecordedRun =
+        assemble(id, startTime, end, points, segments, plan).copy(barometer = barometer)
 
-    fun checkpoint(now: Long, plan: Schedule?) = Checkpoint(
+    fun checkpoint(now: Long, plan: Schedule?, barometer: Boolean = false) = Checkpoint(
         id = id,
         startTime = startTime,
         lastTime = now,
         schedule = plan?.label,
         plan = plan,
+        barometer = barometer,
         segments = segments.toList(),
         t = points.map { it.time },
         lat = points.map { it.position.lat },
@@ -327,6 +329,8 @@ data class Checkpoint(
     val cadenceSpm: List<Float?>,
     /** Added in v0.16.0; older checkpoints have only the label. */
     val plan: Schedule? = null,
+    /** Added in v0.18.0. */
+    val barometer: Boolean = false,
 ) {
     fun toRun(): RecordedRun = assemble(
         id = id,
@@ -346,7 +350,7 @@ data class Checkpoint(
         open = segments,
         plan = plan,
         schedule = schedule,
-    )
+    ).copy(barometer = barometer)
 }
 
 /**

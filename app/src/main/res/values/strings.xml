@@ -200,7 +200,8 @@
     <string name="graph_speed">Speed</string>
     <string name="graph_cadence">Cadence</string>
     <string name="graph_elevation">Elevation</string>
-    <string name="graph_breaks_hint">Shaded bands are breaks.</string>
+    <string name="elevation_gps_note">Measured by GPS only: expect a few metres of drift.</string>
+    <string name="graph_breaks_hint">Shaded bands are walks and breaks.</string>
     <string name="segment_run">Run</string>
     <string name="segment_walk">Walk</string>
     <string name="segment_stand">Stand</string>

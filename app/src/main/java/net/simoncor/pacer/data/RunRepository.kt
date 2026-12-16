@@ -52,6 +52,7 @@ class RunRepository(private val dao: RunDao) {
             syncState = if (run.isDemo) SyncState.LOCAL.name else SyncState.PENDING.name,
             schedule = run.schedule,
             plan = run.plan?.let { PacerJson.encodeToString(it) },
+            barometer = run.barometer,
         ),
         points = run.points.map {
             TrackPointEntity(

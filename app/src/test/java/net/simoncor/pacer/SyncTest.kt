@@ -45,6 +45,7 @@ class SyncTest {
             updatedAt = 0,
             schedule = run.schedule,
             plan = run.plan?.let { PacerJson.encodeToString(it) },
+            barometer = run.barometer,
         ),
         points = run.points,
         segments = run.segments,
@@ -88,7 +89,9 @@ class SyncTest {
     @Test
     fun importRoundTripsAnExport() {
         val schedule = Schedule("p", repeats = 7, runSeconds = 210, walkSeconds = 90, warmupSeconds = 60)
-        val runs = DemoRuns(loop).defaults().map { it.copy(schedule = schedule.label, plan = schedule) }
+        val runs = DemoRuns(loop).defaults().map {
+            it.copy(schedule = schedule.label, plan = schedule, barometer = true)
+        }
         val bundle = ExportBundle(
             exportedAt = "2026-12-16T12:00:00Z",
             deviceId = "d",
@@ -107,6 +110,7 @@ class SyncTest {
             assertEquals(original.points, imported.points)
             assertEquals(original.schedule, imported.schedule)
             assertEquals(schedule, imported.plan)
+            assertTrue(imported.barometer)
             assertEquals(original.isDemo, imported.isDemo)
         }
     }

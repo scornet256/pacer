@@ -335,7 +335,7 @@ class TrackingService : Service() {
         update(now, force = false)
         if (now - lastCheckpoint > CHECKPOINT_MS) {
             lastCheckpoint = now
-            val checkpoint = run.checkpoint(now, schedule)
+            val checkpoint = run.checkpoint(now, schedule, barometer = lastPressure != null)
             app.appScope.launch(Dispatchers.IO) { Checkpoints.write(this@TrackingService, checkpoint) }
             trace?.event("checkpoint", mapOf("points" to run.pointCount, "distance" to run.distanceM))
         }
@@ -365,7 +365,7 @@ class TrackingService : Service() {
         tracker = null
         cleanup()
         val now = System.currentTimeMillis()
-        val recorded = run.finish(now, schedule)
+        val recorded = run.finish(now, schedule, barometer = lastPressure != null)
         val keep = recorded.points.size >= 2 && recorded.endTime - recorded.startTime >= MIN_RUN_MS
         trace?.let { log ->
             log.event(

@@ -250,6 +250,13 @@ private fun Charts(detail: RunDetail, format: Formatter) {
                 summary = "%.0f m".format(altitudeValues.max() - altitudeValues.min()),
                 minSpan = ELEVATION_MIN_SPAN_M,
             )
+            if (!run.barometer) {
+                Text(
+                    stringResource(R.string.elevation_gps_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Text(
             stringResource(R.string.graph_breaks_hint),

@@ -1,5 +1,6 @@
 package net.simoncor.pacer.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -29,6 +30,8 @@ data class RunEntity(
     val schedule: String? = null,
     /** The whole plan as JSON (see [net.simoncor.pacer.domain.Schedule]). Added in database version 3. */
     val plan: String? = null,
+    /** Elevation from the barometer; false is GPS only. Added in database version 4. */
+    @ColumnInfo(defaultValue = "0") val barometer: Boolean = false,
 ) {
     val totalDistanceM: Double get() = runDistanceM + walkDistanceM
     val durationMs: Long get() = endTime - startTime

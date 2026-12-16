@@ -22,6 +22,8 @@ data class RunDocument(
     val schedule: String? = null,
     /** The whole plan, warm-up and cool-down included; absent for free runs and runs saved before v0.16.0. */
     val plan: Schedule? = null,
+    /** Elevation from the barometer; false (or absent, before v0.18.0) is GPS only. */
+    val barometer: Boolean = false,
     val summary: Summary,
     val segments: List<SegmentDoc>,
     val track: Track,
@@ -78,6 +80,7 @@ data class RunDocument(
                 demo = run.isDemo,
                 schedule = run.schedule,
                 plan = run.plan?.let { runCatching { PacerJson.decodeFromString<Schedule>(it) }.getOrNull() },
+                barometer = run.barometer,
                 summary = Summary(
                     distanceM = run.totalDistanceM,
                     runDistanceM = run.runDistanceM,
