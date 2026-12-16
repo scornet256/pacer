@@ -6,9 +6,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,10 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -55,7 +50,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -82,8 +76,7 @@ import net.simoncor.pacer.settings.AlarmMode
 import net.simoncor.pacer.settings.ClockFormat
 import net.simoncor.pacer.settings.Settings
 import net.simoncor.pacer.settings.ThemeMode
-import net.simoncor.pacer.stretch.StretchCard
-import net.simoncor.pacer.stretch.Stretches
+import net.simoncor.pacer.stretch.StretchPager
 import net.simoncor.pacer.sync.ExportBundle
 import net.simoncor.pacer.sync.PacerJson
 import net.simoncor.pacer.sync.RunDocument
@@ -431,37 +424,8 @@ private suspend fun exportRuns(context: Context, app: PacerApplication, uri: Uri
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StretchSheet(onDismiss: () -> Unit) {
-    val pager = rememberPagerState { Stretches.all.size }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        HorizontalPager(
-            state = pager,
-            contentPadding = PaddingValues(horizontal = 24.dp),
-            pageSpacing = 12.dp,
-        ) { page ->
-            StretchCard(Stretches.all[page])
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            repeat(Stretches.all.size) { i ->
-                Box(
-                    Modifier
-                        .padding(4.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (i == pager.currentPage) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                            },
-                        ),
-                )
-            }
-        }
+        StretchPager(pagePadding = 24.dp, modifier = Modifier.padding(bottom = 16.dp))
     }
 }
 

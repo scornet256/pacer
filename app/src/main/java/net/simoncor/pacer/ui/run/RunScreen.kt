@@ -56,7 +56,7 @@ import net.simoncor.pacer.domain.BlockType
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.settings.Settings as PacerSettings
-import net.simoncor.pacer.stretch.StretchCard
+import net.simoncor.pacer.stretch.StretchPager
 import net.simoncor.pacer.stretch.Stretches
 import net.simoncor.pacer.tracking.LiveRun
 import net.simoncor.pacer.tracking.Tracking
@@ -210,7 +210,7 @@ private fun LiveRunScreen(live: LiveRun) {
             }
         }
 
-        if (onBreak && settings.stretchTips) StretchCard(Stretches.forBreak(stats.breakCount - 1))
+        if (onBreak && settings.stretchTips) StretchPager(startIndex = Stretches.indexForBreak(stats.breakCount - 1))
     }
 }
 

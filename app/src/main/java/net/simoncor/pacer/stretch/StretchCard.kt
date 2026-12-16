@@ -7,11 +7,19 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -20,14 +28,48 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import net.simoncor.pacer.R
+
+/**
+ * All stretches as cards to swipe through, opening on [startIndex], with page dots underneath that show how many
+ * there are and which one is shown.
+ */
+@Composable
+fun StretchPager(modifier: Modifier = Modifier, startIndex: Int = 0, pagePadding: Dp = 0.dp) {
+    val stretches = Stretches.all
+    val pager = rememberPagerState(initialPage = startIndex) { stretches.size }
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalPager(
+            state = pager,
+            contentPadding = PaddingValues(horizontal = pagePadding),
+            pageSpacing = 12.dp,
+        ) { page -> StretchCard(stretches[page]) }
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.Center) {
+            repeat(stretches.size) { i ->
+                Box(
+                    Modifier
+                        .padding(4.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (i == pager.currentPage) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                        ),
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun StretchCard(stretch: Stretch, modifier: Modifier = Modifier) {
@@ -51,15 +93,6 @@ fun StretchCard(stretch: Stretch, modifier: Modifier = Modifier) {
                 stringResource(stretch.cue),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                if (stretch.perSide) {
-                    pluralStringResource(R.plurals.stretch_hold_per_side, stretch.holdSeconds, stretch.holdSeconds)
-                } else {
-                    pluralStringResource(R.plurals.stretch_hold, stretch.holdSeconds, stretch.holdSeconds)
-                },
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
             )
         }
     }

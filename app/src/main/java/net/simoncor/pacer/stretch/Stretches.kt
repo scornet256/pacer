@@ -26,8 +26,6 @@ enum class Prop { NONE, WALL, POLE }
 data class Stretch(
     @param:StringRes val name: Int,
     @param:StringRes val cue: Int,
-    val holdSeconds: Int,
-    val perSide: Boolean,
     val prop: Prop,
     /** The figure eases from [from] into [to] and back, like breathing into the stretch. */
     val from: Pose,
@@ -39,8 +37,6 @@ object Stretches {
         Stretch(
             R.string.stretch_calf,
             R.string.stretch_calf_cue,
-            30,
-            true,
             Prop.WALL,
             from = Pose(
                 head = P(62f, 22f), neck = P(60f, 30f), hip = P(47f, 58f),
@@ -56,8 +52,6 @@ object Stretches {
         Stretch(
             R.string.stretch_quad,
             R.string.stretch_quad_cue,
-            30,
-            true,
             Prop.NONE,
             from = Pose(
                 head = P(50f, 12f), neck = P(50f, 20f), hip = P(50f, 52f),
@@ -73,8 +67,6 @@ object Stretches {
         Stretch(
             R.string.stretch_hamstring,
             R.string.stretch_hamstring_cue,
-            30,
-            true,
             Prop.NONE,
             from = Pose(
                 head = P(63f, 23f), neck = P(58f, 30f), hip = P(44f, 56f),
@@ -90,8 +82,6 @@ object Stretches {
         Stretch(
             R.string.stretch_hip,
             R.string.stretch_hip_cue,
-            30,
-            true,
             Prop.NONE,
             from = Pose(
                 head = P(48f, 30f), neck = P(48f, 38f), hip = P(46f, 66f),
@@ -107,8 +97,6 @@ object Stretches {
         Stretch(
             R.string.stretch_side,
             R.string.stretch_side_cue,
-            20,
-            true,
             Prop.NONE,
             from = Pose(
                 head = P(50f, 14f), neck = P(50f, 22f), hip = P(50f, 54f),
@@ -124,8 +112,6 @@ object Stretches {
         Stretch(
             R.string.stretch_swings,
             R.string.stretch_swings_cue,
-            20,
-            true,
             Prop.POLE,
             from = Pose(
                 head = P(50f, 12f), neck = P(50f, 20f), hip = P(50f, 52f),
@@ -140,6 +126,6 @@ object Stretches {
         ),
     )
 
-    /** The stretch for the [breakNumber]-th break of a run, rotating through the list. */
-    fun forBreak(breakNumber: Int): Stretch = all[breakNumber.mod(all.size)]
+    /** Index of the stretch for the [breakNumber]-th break of a run, rotating through the list. */
+    fun indexForBreak(breakNumber: Int): Int = breakNumber.mod(all.size)
 }

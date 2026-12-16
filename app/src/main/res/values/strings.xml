@@ -188,14 +188,6 @@
     <string name="stretch_side_cue">Feet wide, arms up, lean slowly to one side.</string>
     <string name="stretch_swings">Leg swings</string>
     <string name="stretch_swings_cue">Hold a pole or tree, swing one leg forward and back, relaxed.</string>
-    <plurals name="stretch_hold">
-        <item quantity="one">Hold %1$d second</item>
-        <item quantity="other">Hold %1$d seconds</item>
-    </plurals>
-    <plurals name="stretch_hold_per_side">
-        <item quantity="one">%1$d second per side</item>
-        <item quantity="other">%1$d seconds per side</item>
-    </plurals>
     <string name="graph_pace">Pace</string>
     <string name="graph_speed">Speed</string>
     <string name="graph_cadence">Cadence</string>
