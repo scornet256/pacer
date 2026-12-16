@@ -22,13 +22,13 @@ val keystoreFile = System.getenv("PACER_KEYSTORE_FILE")
 
 android {
     namespace = "net.simoncor.pacer"
-    compileSdk = 36
+    compileSdk = 37
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "net.simoncor.pacer"
         minSdk = 29
-        targetSdk = 36
+        targetSdk = 37
         versionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2] + 1
         versionName = tag ?: "0.0.0-dev"
     }
