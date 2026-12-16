@@ -55,9 +55,8 @@ object Steps {
     fun total(points: List<TrackPoint>): Int? {
         if (points.none { it.cadenceSpm != null }) return null
         var steps = 0.0
-        points.zipWithNext { a, b ->
-            val cadence = listOfNotNull(a.cadenceSpm, b.cadenceSpm).takeIf { it.isNotEmpty() }?.average()
-                ?: return@zipWithNext
+        for ((a, b) in points.zipWithNext()) {
+            val cadence = listOfNotNull(a.cadenceSpm, b.cadenceSpm).takeIf { it.isNotEmpty() }?.average() ?: continue
             steps += cadence * (b.time - a.time).coerceIn(0, MAX_GAP_MS) / 60_000.0
         }
         return steps.roundToInt()

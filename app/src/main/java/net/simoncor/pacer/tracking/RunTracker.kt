@@ -364,7 +364,7 @@ fun assemble(
     }
     val newPoints = points.map { it.copy(segmentIndex = remap[it.segmentIndex.coerceIn(0, open.lastIndex)]) }
     val distance = DoubleArray(kept.size)
-    newPoints.zipWithNext { a, b -> distance[b.segmentIndex] += Geo.distanceM(a.position, b.position) }
+    for ((a, b) in newPoints.zipWithNext()) distance[b.segmentIndex] += Geo.distanceM(a.position, b.position)
     val segments = kept.mapIndexed { i, s ->
         Segment(
             index = i,

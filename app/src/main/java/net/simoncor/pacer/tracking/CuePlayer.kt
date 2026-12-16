@@ -38,7 +38,9 @@ class CuePlayer(private val context: Context) {
         }
 
     fun play(cue: Cue, mode: AlarmMode) {
-        if (mode != AlarmMode.VIBRATION) runCatching { tone(cue) }
+        if (mode != AlarmMode.VIBRATION) {
+            val _ = runCatching { tone(cue) }
+        }
         if (mode != AlarmMode.SOUND) vibrate(cue)
     }
 

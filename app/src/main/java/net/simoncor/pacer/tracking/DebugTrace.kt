@@ -31,7 +31,7 @@ class DebugTrace private constructor(val file: File) {
 
     @Synchronized
     fun close() {
-        runCatching { writer.close() }
+        val _ = runCatching { writer.close() }
         if (current === this) current = null
     }
 
