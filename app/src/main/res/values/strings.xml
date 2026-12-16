@@ -184,4 +184,28 @@
     <string name="segment_run">Run</string>
     <string name="segment_walk">Walk</string>
     <string name="segment_stand">Stand</string>
+    <string-array name="quotes">
+        <item>The miracle isn\'t that I finished. The miracle is that I had the courage to start.</item>
+        <item>Run when you can, walk if you have to, crawl if you must; just never give up.</item>
+        <item>If you want to run, run a mile. If you want to experience a different life, run a marathon.</item>
+        <item>To give anything less than your best is to sacrifice the gift.</item>
+        <item>Pain is inevitable. Suffering is optional.</item>
+        <item>Ask yourself: can I give more? The answer is usually: yes.</item>
+        <item>Don\'t dream of winning, train for it.</item>
+        <item>Slow and steady wins the race.</item>
+        <item>Running is the greatest metaphor for life, because you get out of it what you put into it.</item>
+        <item>The obsession with running is really an obsession with the potential for more and more life.</item>
+    </string-array>
+    <string-array name="quote_authors" translatable="false">
+        <item>John Bingham</item>
+        <item>Dean Karnazes</item>
+        <item>Emil Zátopek</item>
+        <item>Steve Prefontaine</item>
+        <item>Haruki Murakami</item>
+        <item>Paul Tergat</item>
+        <item>Mo Farah</item>
+        <item>Aesop</item>
+        <item>Oprah Winfrey</item>
+        <item>George Sheehan</item>
+    </string-array>
 </resources>

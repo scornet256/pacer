@@ -7,7 +7,13 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,15 +62,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
@@ -170,6 +182,8 @@ private fun IdleRun() {
                 }
             }
         }
+
+        RunningQuote()
 
         if (denied) {
             Text(stringResource(R.string.permission_location), color = MaterialTheme.colorScheme.error)
@@ -471,3 +485,52 @@ private fun androidx.compose.foundation.layout.RowScope.LiveStat(label: String, 
         }
     }
 }
+
+/** A running quote under the schedule; fades to the next one every few seconds, or on a tap. */
+@Composable
+private fun RunningQuote() {
+    val quotes = stringArrayResource(R.array.quotes)
+    val authors = stringArrayResource(R.array.quote_authors)
+    var index by rememberSaveable { mutableIntStateOf(quotes.indices.random()) }
+    LaunchedEffect(index) {
+        delay(QUOTE_MS)
+        index = (index + 1) % quotes.size
+    }
+    AnimatedContent(
+        targetState = index,
+        transitionSpec = { fadeIn(tween(600)) togetherWith fadeOut(tween(600)) },
+        label = "quote",
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { index = (index + 1) % quotes.size }
+            .padding(horizontal = 12.dp),
+    ) { i ->
+        // An invisible three-line quote sets the height, so the Start button below never moves;
+        // the real quote and its author are centred in that space.
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+            QuoteText(quote = "\n\n", author = " ", modifier = Modifier.alpha(0f))
+            QuoteText(quote = quotes[i], author = authors[i])
+        }
+    }
+}
+
+@Composable
+private fun QuoteText(quote: String, author: String, modifier: Modifier = Modifier) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Text(
+            if (quote.isBlank()) quote else "“$quote”",
+            style = MaterialTheme.typography.bodyMedium,
+            fontStyle = FontStyle.Italic,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            "— $author",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+private const val QUOTE_MS = 12_000L
