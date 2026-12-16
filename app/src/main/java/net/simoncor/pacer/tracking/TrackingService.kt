@@ -348,15 +348,22 @@ class TrackingService : Service() {
     }
 
     private fun createChannel() {
+        // Default importance, not low: many phones hide "silent" (low) notifications on the lock screen. The channel
+        // itself makes no sound and does not vibrate; the cues are played by CuePlayer.
         val channel =
             NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notification_channel),
-                NotificationManager.IMPORTANCE_LOW,
+                NotificationManager.IMPORTANCE_DEFAULT,
             )
         channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         channel.setShowBadge(false)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        channel.setSound(null, null)
+        channel.enableVibration(false)
+        val manager = getSystemService(NotificationManager::class.java)
+        // A channel's importance cannot be raised once created, so the old low-importance channel is replaced.
+        manager.deleteNotificationChannel(OLD_CHANNEL_ID)
+        manager.createNotificationChannel(channel)
     }
 
     private fun notification(live: LiveRun?): Notification {
@@ -437,7 +444,8 @@ class TrackingService : Service() {
         const val ACTION_BREAK = "net.simoncor.pacer.BREAK"
         const val ACTION_STOP = "net.simoncor.pacer.STOP"
         const val EXTRA_SCHEDULE = "schedule"
-        private const val CHANNEL_ID = "run"
+        private const val CHANNEL_ID = "run_live"
+        private const val OLD_CHANNEL_ID = "run"
         private const val NOTIFICATION_ID = 1
         private const val CHECKPOINT_MS = 15_000L
         private const val MIN_RUN_MS = 60_000L
