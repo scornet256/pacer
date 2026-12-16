@@ -17,7 +17,7 @@ steps:
   # markdownlint
   - name: "markdownlint"
     # renovate: datasource=docker depName=docker.io/davidanson/markdownlint-cli2
-    image: "cr.simoncor.net/dockerhub/davidanson/markdownlint-cli2:v0.22.1"
+    image: "cr.simoncor.net/dockerhub/davidanson/markdownlint-cli2:v0.24.2"
     depends_on:
       - "gitleaks"
     commands:
