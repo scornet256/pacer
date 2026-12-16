@@ -16,10 +16,11 @@ data class Formatter(
     val speedDisplay: SpeedDisplay = SpeedDisplay.PACE,
     val use24h: Boolean = true,
 ) {
-    private val unitM: Double get() = if (units == Units.METRIC) 1000.0 else 1609.344
+    /** One kilometre or one mile, in metres. */
+    val unitMeters: Double get() = if (units == Units.METRIC) 1000.0 else 1609.344
     val distanceUnit: String get() = if (units == Units.METRIC) "km" else "mi"
 
-    fun distance(meters: Double): String = "%.2f %s".format(meters / unitM, distanceUnit)
+    fun distance(meters: Double): String = "%.2f %s".format(meters / unitMeters, distanceUnit)
 
     /** Average step length: metres, or feet in imperial. */
     fun stepLength(meters: Double): String =
@@ -29,10 +30,10 @@ data class Formatter(
     fun pace(meters: Double, millis: Long): String {
         if (meters < 1 || millis <= 0) return "–"
         return if (speedDisplay == SpeedDisplay.PACE) {
-            val secPerUnit = (millis / 1000.0) / (meters / unitM)
+            val secPerUnit = (millis / 1000.0) / (meters / unitMeters)
             "${clock(secPerUnit.roundToLong() * 1000)} /$distanceUnit"
         } else {
-            val perHour = (meters / unitM) / (millis / 3_600_000.0)
+            val perHour = (meters / unitMeters) / (millis / 3_600_000.0)
             "%.1f %s".format(perHour, if (units == Units.METRIC) "km/h" else "mph")
         }
     }

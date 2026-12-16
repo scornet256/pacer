@@ -24,7 +24,6 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val units: Units = Units.METRIC,
     val speedDisplay: SpeedDisplay = SpeedDisplay.PACE,
-    val stretchTips: Boolean = true,
     val clock: ClockFormat = ClockFormat.SYSTEM,
     val autoBreaks: Boolean = true,
     val alarms: AlarmMode = AlarmMode.BOTH,
@@ -40,7 +39,6 @@ class SettingsRepository(private val context: Context) {
     private val speedDisplay = stringPreferencesKey("speed_display")
     private val demoSeeded = booleanPreferencesKey("demo_seeded")
     private val deviceIdKey = stringPreferencesKey("device_id")
-    private val stretchTips = booleanPreferencesKey("stretch_tips")
     private val clock = stringPreferencesKey("clock")
     private val autoBreaks = booleanPreferencesKey("auto_breaks")
     private val alarms = stringPreferencesKey("alarms")
@@ -55,7 +53,6 @@ class SettingsRepository(private val context: Context) {
             units = p[units]?.let { runCatching { Units.valueOf(it) }.getOrNull() } ?: Units.METRIC,
             speedDisplay = p[speedDisplay]?.let { runCatching { SpeedDisplay.valueOf(it) }.getOrNull() }
                 ?: SpeedDisplay.PACE,
-            stretchTips = p[stretchTips] ?: true,
             clock = p[clock]?.let { runCatching { ClockFormat.valueOf(it) }.getOrNull() } ?: ClockFormat.SYSTEM,
             autoBreaks = p[autoBreaks] ?: true,
             alarms = p[alarms]?.let { runCatching { AlarmMode.valueOf(it) }.getOrNull() } ?: AlarmMode.BOTH,
@@ -120,8 +117,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setUnits(value: Units) = context.dataStore.edit { it[units] = value.name }
 
     suspend fun setSpeedDisplay(value: SpeedDisplay) = context.dataStore.edit { it[speedDisplay] = value.name }
-
-    suspend fun setStretchTips(value: Boolean) = context.dataStore.edit { it[stretchTips] = value }
 
     /** Random id for this install, sent with exports and later with sync; not tied to the person. */
     suspend fun deviceId(): String {

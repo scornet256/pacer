@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -295,7 +296,7 @@ private fun PlanButton(plan: Schedule?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun blockColor(type: BlockType): Color = when (type) {
+internal fun blockColor(type: BlockType): Color = when (type) {
     BlockType.RUN -> MaterialTheme.colorScheme.primary
     BlockType.WALK -> WalkColor
     BlockType.WARMUP, BlockType.COOLDOWN -> MaterialTheme.colorScheme.outline
@@ -385,30 +386,38 @@ private fun LegendItem(color: Color, label: String) {
 /** Total running, walking and session time; walking is left out for a plan without walks. */
 @Composable
 private fun PlanTotals(plan: Schedule) {
+    StatStrip {
+        StripCell(clock(plan.runTotalSeconds), stringResource(R.string.total_running))
+        if (plan.walkTotalSeconds > 0) {
+            VerticalDivider()
+            StripCell(clock(plan.walkTotalSeconds), stringResource(R.string.total_walking))
+        }
+        VerticalDivider()
+        StripCell(clock(plan.totalSeconds), stringResource(R.string.total_session))
+    }
+}
+
+/** A row of a few numbers with dividers between them, as under the ring on the Run tab. */
+@Composable
+internal fun StatStrip(content: @Composable RowScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Row(
             Modifier
                 .height(IntrinsicSize.Min)
                 .padding(vertical = 10.dp, horizontal = 4.dp),
-        ) {
-            TotalCell(plan.runTotalSeconds, stringResource(R.string.total_running))
-            if (plan.walkTotalSeconds > 0) {
-                VerticalDivider()
-                TotalCell(plan.walkTotalSeconds, stringResource(R.string.total_walking))
-            }
-            VerticalDivider()
-            TotalCell(plan.totalSeconds, stringResource(R.string.total_session))
-        }
+            content = content,
+        )
     }
 }
 
 @Composable
-private fun TotalCell(seconds: Int, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(92.dp)) {
+internal fun StripCell(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)) {
         Text(
-            clock(seconds),
+            value,
             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Medium,
+            maxLines = 1,
         )
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -534,4 +543,4 @@ private fun QuoteText(quote: String, author: String, modifier: Modifier = Modifi
 private const val QUOTE_MS = 12_000L
 
 /** Degrees of empty ring between two blocks. */
-private const val RING_GAP = 1.6f
+internal const val RING_GAP = 1.6f

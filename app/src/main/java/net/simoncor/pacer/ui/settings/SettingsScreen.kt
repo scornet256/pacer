@@ -218,24 +218,15 @@ fun SettingsScreen() {
                         onCheckedChange = { scope.launch { app.settings.setAutoBreaks(it) } },
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.stretch_tips), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.stretch_tips_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Switch(
-                        checked = settings.stretchTips,
-                        onCheckedChange = { scope.launch { app.settings.setStretchTips(it) } },
+                Column {
+                    Text(stringResource(R.string.stretch_tips), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.stretch_tips_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (settings.stretchTips) {
-                    TextButton(onClick = { showStretches = true }) { Text(stringResource(R.string.stretch_preview)) }
-                }
+                TextButton(onClick = { showStretches = true }) { Text(stringResource(R.string.stretch_preview)) }
                 Text(
                     stringResource(R.string.settings_alarms),
                     style = MaterialTheme.typography.labelLarge,
