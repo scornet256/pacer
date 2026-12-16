@@ -48,7 +48,7 @@
     <string name="stat_cadence">Cadence</string>
     <string name="cadence_value">%1$d spm</string>
     <string name="permission_location">Pacer needs precise location to record your route. Allow it in the app settings.</string>
-    <string name="open_app_settings">Open settings</string>
+    <string name="open_app_settings">Open app settings</string>
     <string name="settings_running">Running</string>
     <string name="auto_breaks">Automatic breaks</string>
     <string name="auto_breaks_hint">Walking or standing still counts as a break, detected from your steps and speed.</string>
@@ -64,7 +64,7 @@
     <string name="check_denied">Not allowed</string>
     <string name="check_unrestricted">Unrestricted</string>
     <string name="check_restricted">Restricted</string>
-    <string name="permissions_hint">Tap a red row to fix it in the app settings. For battery: App battery usage, then Unrestricted.</string>
+    <string name="permissions_hint">Allow the red ones in the app settings. For battery: App battery usage, then Unrestricted.</string>
     <string name="check_location">Precise location</string>
     <string name="check_activity">Physical activity</string>
     <string name="check_notifications">Notifications</string>

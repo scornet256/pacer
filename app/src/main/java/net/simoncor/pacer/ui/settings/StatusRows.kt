@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,7 +88,7 @@ private fun StatusRow(icon: ImageVector, ok: Boolean, name: String, status: Stri
 @Composable
 fun SensorRows(sensors: List<SensorCheck>) {
     Column {
-        sensors.forEach {
+        sensors.sortedBy { it.name.lowercase() }.forEach {
             StatusRow(
                 icon = if (it.present) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircleOutline,
                 ok = it.present,
@@ -141,12 +143,13 @@ fun PermissionRows() {
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
         )
     }
+    val names = list.associateWith { stringResource(it.name) }
     Column {
-        list.forEach { check ->
+        list.sortedBy { names.getValue(it).lowercase() }.forEach { check ->
             StatusRow(
                 icon = if (check.ok) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
                 ok = check.ok,
-                name = stringResource(check.name),
+                name = names.getValue(check),
                 status = stringResource(if (check.ok) check.okText else check.badText),
                 onClick = if (check.ok) null else openSettings,
             )
@@ -158,6 +161,15 @@ fun PermissionRows() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
+        }
+        TextButton(
+            onClick = openSettings,
+            contentPadding = PaddingValues(horizontal = 0.dp),
+            modifier = Modifier.padding(top = 4.dp),
+        ) {
+            Text(stringResource(R.string.open_app_settings))
+            Spacer(Modifier.size(8.dp))
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }
