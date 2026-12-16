@@ -106,7 +106,9 @@ edge-to-edge, predictive back, light and dark.
 
 - Before the run: the map centred on your position, a GPS-quality indicator ("waiting for GPS" until accuracy is
   under 15 m) and one large Start button.
-- During the run: large time, distance and current pace, with average pace and cadence smaller. Pause/Resume
+- During the run: the plan ring stays, now as progress (blocks done drawn full, the rest dimmed, a dot going round)
+  with the current block counting down in the circle: blue running, amber walking, grey warm-up/cool-down. A free
+  run fills the ring once per kilometre. Under it one strip: distance, pace now, steps/min. Take a break/Resume
   and Stop (long-press so it isn't hit by accident). No map: the route is for afterwards, in History.
 - The state is clear at a glance: running, on a break (manual), on a break (auto, with a hint "resumes when you
   run").
@@ -142,14 +144,14 @@ See the coaching section below.
 
 ### Settings tab
 
-Theme (system, light, dark), units (metric, imperial) and pace or speed, stretching tips during breaks (on by
-default, with a preview), backup and sync (JSON export now, server sync later), demo runs, and a sensor check.
+Theme (system, light, dark), units (metric, imperial) and pace or speed, the stretches, backup and sync (JSON export
+now, server sync later), demo runs, and a sensor check.
 
-### Stretching during breaks
+### Stretches
 
-When a break starts (manual or auto) and stretching tips are on, the run screen shows one stretch: an animated
-stick figure, a one-line cue and the hold time. The stretch rotates per break: calf, quad, hamstring, hip flexor,
-side stretch, leg swings.
+Six stretches to swipe through in Settings, each an animated stick figure with a one-line cue: calf, quad,
+hamstring, hip flexor, side stretch, leg swings. They used to show on the run screen during breaks; since the live
+screen became the plan ring (v0.15.0) there is no room, and they are for before or after a run.
 
 ## Run tracking logic
 

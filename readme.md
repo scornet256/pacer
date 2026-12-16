@@ -6,11 +6,11 @@ Your data stays on your phone.
 
 | Run | Live run | History |
 | --- | --- | --- |
-| ![Run tab with the plan ring and Start](docs/screenshots/run.png) | ![Live run with the schedule countdown](docs/screenshots/live.png) | ![Run history](docs/screenshots/history.png) |
+| ![Run tab with the plan ring and Start](docs/screenshots/run.png) | ![Live run: the plan ring with the block countdown](docs/screenshots/live.png) | ![Run history](docs/screenshots/history.png) |
 
 | Run details | Graphs | Stretching | Settings |
 | --- | --- | --- | --- |
-| ![Run with its route on the map](docs/screenshots/detail.png) | ![Pace, cadence and elevation graphs](docs/screenshots/graphs.png) | ![Stretch during a break](docs/screenshots/stretch.png) | ![Settings](docs/screenshots/settings.png) |
+| ![Run with its route on the map](docs/screenshots/detail.png) | ![Pace, cadence and elevation graphs](docs/screenshots/graphs.png) | ![The stretches in Settings](docs/screenshots/stretch.png) | ![Settings](docs/screenshots/settings.png) |
 
 ## Features
 
@@ -22,7 +22,7 @@ Your data stays on your phone.
 - **Modern ongoing notifications**
 - **Recording in the background**
 - **Run details**
-- **Stretching tips**
+- **Stretches**
 
 The coach (suggestions to change your schedule or pace based on earlier runs) comes next; see
 [docs/plan.md](docs/plan.md).
