@@ -17,13 +17,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -65,7 +70,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -141,65 +149,85 @@ private fun IdleRun() {
         permissions.launch(wanted.toTypedArray())
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(horizontal = 20.dp)
-            .padding(top = 24.dp, bottom = FloatingBarClearance),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        Text(stringResource(R.string.run_placeholder), style = MaterialTheme.typography.headlineMedium)
+    // The quote is centred in the space left between Start and the tab bar; with little space it sits under Start.
+    val density = LocalDensity.current
+    var startBottom by remember { mutableStateOf(0.dp) }
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottomClearance = FloatingBarClearance
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val quoteSpace = (maxHeight - topInset - 24.dp - bottomClearance - startBottom - 20.dp).coerceAtLeast(0.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(top = 24.dp, bottom = bottomClearance),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text(stringResource(R.string.run_placeholder), style = MaterialTheme.typography.headlineMedium)
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Column(Modifier.padding(vertical = 12.dp)) {
-                Text(
-                    stringResource(R.string.schedule_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                )
-                ScheduleRow(
-                    title = stringResource(R.string.schedule_free),
-                    subtitle = stringResource(R.string.schedule_free_hint),
-                    selected = selected == null,
-                    onSelect = { scope.launch { app.settings.selectSchedule(null) } },
-                    onEdit = null,
-                )
-                schedules.forEach { s ->
-                    ScheduleRow(
-                        title = s.label,
-                        subtitle = scheduleSubtitle(s),
-                        selected = selected?.id == s.id,
-                        onSelect = { scope.launch { app.settings.selectSchedule(s.id) } },
-                        onEdit = { editing = s },
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(vertical = 12.dp)) {
+                    Text(
+                        stringResource(R.string.schedule_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     )
-                }
-                TextButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Icon(Icons.Rounded.Add, contentDescription = null)
-                    Spacer(Modifier.padding(4.dp))
-                    Text(stringResource(R.string.schedule_new))
+                    ScheduleRow(
+                        title = stringResource(R.string.schedule_free),
+                        subtitle = stringResource(R.string.schedule_free_hint),
+                        selected = selected == null,
+                        onSelect = { scope.launch { app.settings.selectSchedule(null) } },
+                        onEdit = null,
+                    )
+                    schedules.forEach { s ->
+                        ScheduleRow(
+                            title = s.label,
+                            subtitle = scheduleSubtitle(s),
+                            selected = selected?.id == s.id,
+                            onSelect = { scope.launch { app.settings.selectSchedule(s.id) } },
+                            onEdit = { editing = s },
+                        )
+                    }
+                    TextButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Spacer(Modifier.padding(4.dp))
+                        Text(stringResource(R.string.schedule_new))
+                    }
                 }
             }
-        }
 
-        RunningQuote()
+            if (denied) {
+                Text(stringResource(R.string.permission_location), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
+                    )
+                }) { Text(stringResource(R.string.open_app_settings)) }
+            }
 
-        if (denied) {
-            Text(stringResource(R.string.permission_location), color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = {
-                context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned {
+                        startBottom = with(density) { (it.positionInParent().y + it.size.height).toDp() }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                ExtendedFloatingActionButton(
+                    onClick = start,
+                    icon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null) },
+                    text = { Text(stringResource(R.string.start_run)) },
                 )
-            }) { Text(stringResource(R.string.open_app_settings)) }
-        }
+            }
 
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            ExtendedFloatingActionButton(
-                onClick = start,
-                icon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null) },
-                text = { Text(stringResource(R.string.start_run)) },
-            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = quoteSpace),
+                contentAlignment = Alignment.Center,
+            ) { RunningQuote() }
         }
     }
 
