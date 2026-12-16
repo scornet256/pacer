@@ -25,6 +25,9 @@ The backup and source of truth on the server. One JSON document per run, in `syn
 
 An export file is a `pacer.export/v1` bundle: `exportedAt`, `deviceId`, `appVersion` and `runs`.
 
+Settings > Import runs reads an export bundle (`pacer.export/v1`) or one run document back (`sync/RunImport.kt`).
+The run id decides: a run already on the phone is skipped.
+
 ## Metrics (Prometheus / VictoriaMetrics)
 
 `sync/MetricsExport.kt` turns a run into series in the VictoriaMetrics JSON line format for `/api/v1/import`.

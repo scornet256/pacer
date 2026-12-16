@@ -15,6 +15,7 @@ Your data stays on your phone.
 ## Features
 
 - **Automatic break detection**
+- **Debug log** ([docs/debug-log.md](docs/debug-log.md))
 - **Export/Import**
 - **Health Connect**
 - **Interval schedules**
@@ -52,7 +53,8 @@ Tip: set Pacer's battery use to *Unrestricted* in the app settings, so the phone
 
 Runs are stored only on the phone. Pacer has no account and sends nothing to a server. The only network traffic is
 for map tiles from [OpenFreeMap](https://openfreemap.org), and a check for the latest release on this repo when you
-open Settings. Health Connect sharing and JSON export happen only when you turn them on.
+open Settings. Health Connect sharing and JSON export happen only when you turn them on. The debug log is off by
+default; when on, it stays on the phone until you share it.
 
 ## Build
 
