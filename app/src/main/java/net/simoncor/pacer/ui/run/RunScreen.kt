@@ -1,68 +1,41 @@
 package net.simoncor.pacer.ui.run
 
-import android.Manifest
-import android.content.Intent
-import android.os.Build
-import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,27 +43,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
 import net.simoncor.pacer.domain.Block
 import net.simoncor.pacer.domain.BlockType
 import net.simoncor.pacer.domain.Formatter
-import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.settings.Settings as PacerSettings
 import net.simoncor.pacer.stretch.StretchCard
@@ -119,181 +82,7 @@ fun RunScreen(onOpenRun: (Long) -> Unit) {
     if (current == null) IdleRun() else LiveRunScreen(current)
 }
 
-@Composable
-private fun IdleRun() {
-    val context = LocalContext.current
-    val app = context.applicationContext as PacerApplication
-    val scope = rememberCoroutineScope()
-    val schedules by app.settings.schedules.collectAsStateWithLifecycle(emptyList())
-    val selected by app.settings.selectedSchedule.collectAsStateWithLifecycle(null)
-    var editing by remember { mutableStateOf<Schedule?>(null) }
-    var creating by rememberSaveable { mutableStateOf(false) }
-    var denied by rememberSaveable { mutableStateOf(false) }
-
-    val permissions =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-            if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
-                denied = false
-                Tracking.start(context, selected)
-            } else {
-                denied = true
-            }
-        }
-    val start = {
-        val wanted = buildList {
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            add(Manifest.permission.ACTIVITY_RECOGNITION)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        permissions.launch(wanted.toTypedArray())
-    }
-
-    // The quote is centred in the space left between Start and the tab bar; with little space it sits under Start.
-    val density = LocalDensity.current
-    var startBottom by remember { mutableStateOf(0.dp) }
-    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottomClearance = FloatingBarClearance
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val quoteSpace = (maxHeight - topInset - 24.dp - bottomClearance - startBottom - 20.dp).coerceAtLeast(0.dp)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(top = 24.dp, bottom = bottomClearance),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Text(stringResource(R.string.run_placeholder), style = MaterialTheme.typography.headlineMedium)
-
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(vertical = 12.dp)) {
-                    Text(
-                        stringResource(R.string.schedule_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                    )
-                    ScheduleRow(
-                        title = stringResource(R.string.schedule_free),
-                        subtitle = stringResource(R.string.schedule_free_hint),
-                        selected = selected == null,
-                        onSelect = { scope.launch { app.settings.selectSchedule(null) } },
-                        onEdit = null,
-                    )
-                    schedules.forEach { s ->
-                        ScheduleRow(
-                            title = s.label,
-                            subtitle = scheduleSubtitle(s),
-                            selected = selected?.id == s.id,
-                            onSelect = { scope.launch { app.settings.selectSchedule(s.id) } },
-                            onEdit = { editing = s },
-                        )
-                    }
-                    TextButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Icon(Icons.Rounded.Add, contentDescription = null)
-                        Spacer(Modifier.padding(4.dp))
-                        Text(stringResource(R.string.schedule_new))
-                    }
-                }
-            }
-
-            if (denied) {
-                Text(stringResource(R.string.permission_location), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
-                    )
-                }) { Text(stringResource(R.string.open_app_settings)) }
-            }
-
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned {
-                        startBottom = with(density) { (it.positionInParent().y + it.size.height).toDp() }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                ExtendedFloatingActionButton(
-                    onClick = start,
-                    icon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null) },
-                    text = { Text(stringResource(R.string.start_run)) },
-                )
-            }
-
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = quoteSpace),
-                contentAlignment = Alignment.Center,
-            ) { RunningQuote() }
-        }
-    }
-
-    val edit = editing
-    if (creating || edit != null) {
-        ScheduleEditor(
-            initial = edit,
-            onSave = {
-                scope.launch { app.settings.saveSchedule(it) }
-                editing = null
-                creating = false
-            },
-            onDelete = {
-                scope.launch { app.settings.deleteSchedule(it.id) }
-                editing = null
-            },
-            onDismiss = {
-                editing = null
-                creating = false
-            },
-        )
-    }
-}
-
-@Composable
-private fun scheduleSubtitle(s: Schedule): String {
-    val extras = listOfNotNull(
-        s.warmupSeconds.takeIf { it > 0 }?.let { "${stringResource(R.string.block_warmup)} ${clock(it)}" },
-        s.cooldownSeconds.takeIf { it > 0 }?.let { "${stringResource(R.string.block_cooldown)} ${clock(it)}" },
-    )
-    return (listOf(stringResource(R.string.schedule_total, clock(s.totalSeconds))) + extras).joinToString(" · ")
-}
-
 private fun clock(seconds: Int) = Formatter.clock(seconds * 1000L)
-
-@Composable
-private fun ScheduleRow(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onSelect: () -> Unit,
-    onEdit: (() -> Unit)?,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, onClick = onSelect)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (onEdit != null) {
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.schedule_edit))
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -513,52 +302,3 @@ private fun androidx.compose.foundation.layout.RowScope.LiveStat(label: String, 
         }
     }
 }
-
-/** A running quote under the schedule; fades to the next one every few seconds, or on a tap. */
-@Composable
-private fun RunningQuote() {
-    val quotes = stringArrayResource(R.array.quotes)
-    val authors = stringArrayResource(R.array.quote_authors)
-    var index by rememberSaveable { mutableIntStateOf(quotes.indices.random()) }
-    LaunchedEffect(index) {
-        delay(QUOTE_MS)
-        index = (index + 1) % quotes.size
-    }
-    AnimatedContent(
-        targetState = index,
-        transitionSpec = { fadeIn(tween(600)) togetherWith fadeOut(tween(600)) },
-        label = "quote",
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { index = (index + 1) % quotes.size }
-            .padding(horizontal = 12.dp),
-    ) { i ->
-        // An invisible three-line quote sets the height, so the Start button below never moves;
-        // the real quote and its author are centred in that space.
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-            QuoteText(quote = "\n\n", author = " ", modifier = Modifier.alpha(0f))
-            QuoteText(quote = quotes[i], author = authors[i])
-        }
-    }
-}
-
-@Composable
-private fun QuoteText(quote: String, author: String, modifier: Modifier = Modifier) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        Text(
-            if (quote.isBlank()) quote else "“$quote”",
-            style = MaterialTheme.typography.bodyMedium,
-            fontStyle = FontStyle.Italic,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "— $author",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
-}
-
-private const val QUOTE_MS = 12_000L

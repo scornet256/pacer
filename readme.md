@@ -6,7 +6,7 @@ Your data stays on your phone.
 
 | Run | Live run | History |
 | --- | --- | --- |
-| ![Run tab with schedules](docs/screenshots/run.png) | ![Live run with the schedule countdown](docs/screenshots/live.png) | ![Run history](docs/screenshots/history.png) |
+| ![Run tab with the plan ring and Start](docs/screenshots/run.png) | ![Live run with the schedule countdown](docs/screenshots/live.png) | ![Run history](docs/screenshots/history.png) |
 
 | Run details | Graphs | Stretching | Settings |
 | --- | --- | --- | --- |

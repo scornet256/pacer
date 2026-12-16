@@ -29,7 +29,12 @@
     <string name="next_walk">walk</string>
     <string name="next_cooldown">cool-down</string>
     <string name="next_finish">finish</string>
-    <string name="schedule_title">Schedule</string>
+    <string name="schedule_title">Choose your plan</string>
+    <string name="legend_running">Running</string>
+    <string name="legend_walking">Walking</string>
+    <string name="total_running">running</string>
+    <string name="total_walking">walking</string>
+    <string name="total_session">session</string>
     <string name="schedule_free">Free run</string>
     <string name="schedule_free_hint">No timer, just record</string>
     <string name="schedule_total">%1$s in total</string>

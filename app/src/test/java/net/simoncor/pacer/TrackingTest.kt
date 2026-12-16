@@ -34,6 +34,17 @@ class TrackingTest {
     }
 
     @Test
+    fun scheduleTotalsLeaveOutWarmupAndCooldown() {
+        assertEquals(24 * 60 + 30, sevenByThree.runTotalSeconds)
+        assertEquals(9 * 60, sevenByThree.walkTotalSeconds)
+        val warm = Schedule("w", 2, 60, 30, warmupSeconds = 300, cooldownSeconds = 120)
+        assertEquals(120, warm.runTotalSeconds)
+        assertEquals(30, warm.walkTotalSeconds)
+        assertEquals(570, warm.totalSeconds)
+        assertEquals(0, Schedule("c", 1, 1800, 0).walkTotalSeconds)
+    }
+
+    @Test
     fun schedulePosition() {
         val p = ScheduleClock.at(sevenByThree, 250_000)!!
         assertEquals(BlockType.WALK, p.block.type)

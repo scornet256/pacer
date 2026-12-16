@@ -39,6 +39,12 @@ data class Schedule(
 
     val totalSeconds: Int get() = blocks.lastOrNull()?.endS ?: 0
 
+    /** Time spent in run blocks. */
+    val runTotalSeconds: Int get() = blocks.filter { it.type == BlockType.RUN }.sumOf { it.seconds }
+
+    /** Time spent in the walks between runs; warm-up and cool-down are not counted. */
+    val walkTotalSeconds: Int get() = blocks.filter { it.type == BlockType.WALK }.sumOf { it.seconds }
+
     /** "7 × 3:30 / 1:30", or "30:00" for one block without walks. */
     val label: String
         get() {
