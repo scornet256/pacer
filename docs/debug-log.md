@@ -13,8 +13,8 @@ are added, never renamed.
 
 | `e` | When | Fields |
 | --- | --- | --- |
-| `start` | Run starts | `run_id`, `app`, `device`, `android`, `sdk`, `schedule`, `auto_breaks`, `alarms`, `fine_location`, `activity`, `step_detector`, `battery_unrestricted` |
-| `fix` | Every GPS fix | `fix_t` (fix time), `lat`, `lon`, `acc` (m), `reported` (receiver speed, m/s), `speed` (speed used), `alt` (m above sea level on Android 14+), `alt_acc` (vertical accuracy, m), `result` |
+| `start` | Run starts | `run_id`, `app`, `device`, `android`, `sdk`, `schedule`, `auto_breaks`, `alarms`, `fine_location`, `activity`, `step_detector`, `barometer`, `battery_unrestricted` |
+| `fix` | Every GPS fix | `fix_t` (fix time), `lat`, `lon`, `acc` (m), `reported` (receiver speed, m/s), `speed` (speed used), `alt` (m above sea level on Android 14+), `alt_acc` (vertical accuracy, m), `baro` (hPa, phones with a barometer), `result` |
 | `tick` | Once a second | `speed` (5 s average), `recent` (10 s from positions), `cadence` (spm), `state`, `auto`, `manual`, `candidate_ms` (how long a break or resume has been pending), `distance` (m) |
 | `steps` | Once a second | `n`: steps from the step detector in that second |
 | `segment` | Run, walk or stand starts | `type`, `auto`, `from`, `at` (start time used), `requested` (before clamping) |

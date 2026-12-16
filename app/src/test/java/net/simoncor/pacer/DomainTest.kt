@@ -2,6 +2,7 @@ package net.simoncor.pacer
 
 import java.io.File
 import net.simoncor.pacer.demo.DemoRuns
+import net.simoncor.pacer.domain.AltitudeFusion
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.Geo
 import net.simoncor.pacer.domain.LatLon
@@ -113,5 +114,32 @@ class DomainTest {
         assertEquals(4, PlanWalks.breaks(segments, 0, null).size)
         // Standing still where the plan says run is a break too.
         assertEquals(1, PlanWalks.breaks(listOf(seg(0, SegmentType.STAND, 100.0, 130.0)), 0, plan).size)
+    }
+
+    @Test
+    fun withoutABarometerTheHeightIsGps() {
+        val fusion = AltitudeFusion()
+        assertEquals(-4.0, fusion.next(-4.0, null)!!, 1e-9)
+        assertNull(fusion.next(null, null))
+    }
+
+    @Test
+    fun theBarometerGivesTheShapeAndGpsTheLevel() {
+        val fusion = AltitudeFusion()
+        // Weather puts the barometer's own level far off; GPS (about -4 m, noisy) sets it.
+        val base = 1020f
+        val baseHeight = AltitudeFusion.pressureAltitude(base)
+        var last = 0.0
+        repeat(300) { i ->
+            val noise = if (i % 2 == 0) 3.0 else -3.0
+            last = fusion.next(-4.0 + noise, base)!!
+        }
+        assertEquals(-4.0, last, 0.5)
+        // Climbing 10 m shows at once, before GPS catches up.
+        val up = (1013.25 * Math.pow(1 - (baseHeight + 10) / 44330.0, 5.255)).toFloat()
+        val climbed = fusion.next(-4.0, up)!!
+        assertEquals(6.0, climbed, 0.5)
+        // Without GPS heights it keeps following the barometer.
+        assertEquals(climbed, fusion.next(null, up)!!, 1e-9)
     }
 }

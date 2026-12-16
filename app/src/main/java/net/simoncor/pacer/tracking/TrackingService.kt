@@ -46,6 +46,7 @@ import net.simoncor.pacer.BuildConfig
 import net.simoncor.pacer.MainActivity
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
+import net.simoncor.pacer.domain.AltitudeFusion
 import net.simoncor.pacer.domain.BlockType
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.LatLon
@@ -83,6 +84,12 @@ class TrackingService : Service() {
     private var lastTickAt = 0L
     private var lastFixAt = 0L
     private var lastPowerAt = 0L
+
+    // Barometer readings since the last fix, averaged into each one; phones without a barometer never fill these.
+    private var altitude = AltitudeFusion()
+    private var pressureSum = 0.0
+    private var pressureCount = 0
+    private var lastPressure: Float? = null
     private val cues by lazy { CuePlayer(this) }
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
 
@@ -104,6 +111,15 @@ class TrackingService : Service() {
             val ageMs = (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000
             tracker?.onStep(System.currentTimeMillis() - ageMs)
             stepsThisSecond++
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    private val pressureListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            pressureSum += event.values[0]
+            pressureCount++
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -145,6 +161,7 @@ class TrackingService : Service() {
             .apply { acquire(6 * 60 * 60 * 1000L) }
         startLocation()
         startSteps()
+        startBarometer()
         settingsJob = scope.launch {
             app.settings.settings.collect {
                 settings = it
@@ -186,6 +203,10 @@ class TrackingService : Service() {
                 "step_detector" to (
                     getSystemService(SensorManager::class.java)
                         .getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null
+                    ),
+                "barometer" to (
+                    getSystemService(SensorManager::class.java)
+                        .getDefaultSensor(Sensor.TYPE_PRESSURE) != null
                     ),
                 "battery_unrestricted" to getSystemService(PowerManager::class.java)
                     .isIgnoringBatteryOptimizations(packageName),
@@ -234,6 +255,18 @@ class TrackingService : Service() {
         SeaLevel.add(this, location)
     }
 
+    /** Only on phones that have one: it makes the elevation follow every metre (see [AltitudeFusion]). */
+    private fun startBarometer() {
+        altitude = AltitudeFusion()
+        pressureSum = 0.0
+        pressureCount = 0
+        lastPressure = null
+        val sensors = getSystemService(SensorManager::class.java)
+        sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)?.let {
+            sensors.registerListener(pressureListener, it, SensorManager.SENSOR_DELAY_NORMAL)
+        }
+    }
+
     private fun startSteps() {
         if (checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) return
         val sensors = getSystemService(SensorManager::class.java)
@@ -248,7 +281,7 @@ class TrackingService : Service() {
         lastFixAt = now
         // GPS height is only worth keeping once the receiver trusts it; the first minute is often tens of metres off.
         val vertical = if (location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null
-        val altitude = when {
+        val gpsHeight = when {
             vertical != null && vertical > MAX_VERTICAL_ACCURACY_M -> null
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && location.hasMslAltitude() ->
                 location.mslAltitudeMeters
@@ -256,14 +289,19 @@ class TrackingService : Service() {
             location.hasAltitude() -> location.altitude
             else -> null
         }
+        val pressure = if (pressureCount > 0) (pressureSum / pressureCount).toFloat() else lastPressure
+        pressureSum = 0.0
+        pressureCount = 0
+        lastPressure = pressure
         tracker?.onFix(
             Fix(
                 time = location.time,
                 position = LatLon(location.latitude, location.longitude),
                 accuracyM = if (location.hasAccuracy()) location.accuracy else 99f,
                 speedMps = if (location.hasSpeed()) location.speed else null,
-                altitudeM = altitude,
+                altitudeM = altitude.next(gpsHeight, pressure),
                 verticalAccuracyM = vertical,
+                pressureHpa = pressure,
             ),
         )
     }
@@ -365,6 +403,7 @@ class TrackingService : Service() {
         locationThread?.quitSafely()
         locationThread = null
         getSystemService(SensorManager::class.java).unregisterListener(stepListener)
+        getSystemService(SensorManager::class.java).unregisterListener(pressureListener)
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
     }

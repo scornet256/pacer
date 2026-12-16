@@ -21,6 +21,8 @@ data class Fix(
     val altitudeM: Double? = null,
     /** For the debug log: how far off the receiver thinks [altitudeM] may be. */
     val verticalAccuracyM: Float? = null,
+    /** For the debug log: the barometer at this fix, on phones that have one. */
+    val pressureHpa: Float? = null,
 )
 
 @Serializable
@@ -72,6 +74,7 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
             "speed" to speed,
             "alt" to fix.altitudeM,
             "alt_acc" to fix.verticalAccuracyM,
+            "baro" to fix.pressureHpa,
             "result" to result,
         ),
     )
