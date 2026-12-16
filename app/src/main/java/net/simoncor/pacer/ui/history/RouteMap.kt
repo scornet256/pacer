@@ -1,16 +1,21 @@
 package net.simoncor.pacer.ui.history
 
 import android.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
@@ -22,7 +27,6 @@ import net.simoncor.pacer.domain.TrackPoint
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
-import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
@@ -44,10 +48,10 @@ internal const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
 
 /** A MapView that follows the screen's lifecycle and is destroyed with the composable. */
 @Composable
-internal fun rememberMapView(): MapView {
+internal fun rememberMapView(): PacerMapView {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val mapView = remember { MapView(context).apply { onCreate(null) } }
+    val mapView = remember { PacerMapView(context).apply { onCreate(null) } }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -94,7 +98,10 @@ fun RouteMap(points: List<TrackPoint>, segments: List<Segment>, modifier: Modifi
         }
     }
 
-    AndroidView(factory = { mapView }, modifier = modifier)
+    Box(modifier) {
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+        MapZoomButtons(mapView, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+    }
 }
 
 private fun addRoute(style: Style, points: List<TrackPoint>, segments: List<Segment>, runColor: Int, walkColor: Int) {
