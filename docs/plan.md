@@ -30,7 +30,7 @@ means for the plan:
 | Area | Choice | Why |
 | --- | --- | --- |
 | Language / UI | Kotlin 2.x, Jetpack Compose, Material 3 Expressive | The most native Android feel; Expressive has the floating bottom toolbar |
-| Min / target SDK | 29 / 36 | API 29 has foreground service types; 36 is Android 16, the test phone's version |
+| Min / target SDK | 29 / 37 | API 29 has foreground service types; the test phone runs Android 16 (API 36) |
 | Location | `FusedLocationProviderClient`, 1 s interval, high accuracy | Best fixes and battery use; Play services is required |
 | Sensors | `TYPE_STEP_DETECTOR`, `TYPE_STEP_COUNTER`, accelerometer | Cadence and auto-pause confirmation; works offline |
 | Activity hints | Activity Recognition Transition API | An extra signal for running vs still; not relied on alone |
@@ -107,7 +107,7 @@ edge-to-edge, predictive back, light and dark.
 - Before the run: the map centred on your position, a GPS-quality indicator ("waiting for GPS" until accuracy is
   under 15 m) and one large Start button.
 - During the run: large time, distance and current pace, with average pace and cadence smaller. Pause/Resume
-  and Stop (long-press so it isn't hit by accident). A live map with the route drawn in.
+  and Stop (long-press so it isn't hit by accident). No map: the route is for afterwards, in History.
 - The state is clear at a glance: running, on a break (manual), on a break (auto, with a hint "resumes when you
   run").
 
