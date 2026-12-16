@@ -60,6 +60,9 @@ The output of every phase is an APK that you install by hand on the phone.
 - A git tag `vX.Y.Z` makes Woodpecker build a **signed release APK** (`pacer-X.Y.Z.apk`) and attach it to a
   Forgejo release in this repo. Download it on the phone and tap it to install ("install unknown apps" allowed
   once for the browser or file manager), or use `adb install` from the laptop.
+- From v0.19.0 on, Settings > App version has an **Update** button: it downloads the new APK into the app's cache,
+  hands it to Android's installer (Pacer needs "install unknown apps" once) and deletes it afterwards. Android
+  only accepts an APK with the same signature. It is hidden during a run.
 - Signing: one release keystore, created once and kept in Vaultwarden, with the keystore and passwords as
   Woodpecker secrets. Every APK has the same signature, so a new version installs over the old one and keeps
   all runs. Losing the keystore means uninstalling, so back it up.

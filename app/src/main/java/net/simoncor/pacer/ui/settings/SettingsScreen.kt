@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Warning
@@ -30,6 +31,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -82,7 +84,11 @@ import net.simoncor.pacer.sync.PacerJson
 import net.simoncor.pacer.sync.RunDocument
 import net.simoncor.pacer.sync.RunImport
 import net.simoncor.pacer.tracking.DebugTrace
+import net.simoncor.pacer.tracking.Tracking
 import net.simoncor.pacer.ui.FloatingBarClearance
+import net.simoncor.pacer.update.Reason
+import net.simoncor.pacer.update.UpdateState
+import net.simoncor.pacer.update.Updater
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -494,7 +500,68 @@ private fun AppVersion(latest: Release?, checked: Boolean) {
             },
         )
     }
+    val apk = release?.apk
+    if (release != null && apk != null && level != null && level != UpdateLevel.CURRENT) {
+        UpdateButton(release, apk)
+    }
     LinkButton(stringResource(R.string.source_code)) { open(REPO_URL) }
+}
+
+/** Downloads and installs [release] in the app; Android asks to confirm, and refuses an APK with another key. */
+@Composable
+private fun UpdateButton(release: Release, apk: Asset) {
+    val context = LocalContext.current
+    val state by Updater.state.collectAsStateWithLifecycle()
+    val running by Tracking.live.collectAsStateWithLifecycle()
+    var askedToAllow by rememberSaveable { mutableStateOf(false) }
+    if (running != null) {
+        UpdateHint(stringResource(R.string.update_after_run))
+        return
+    }
+    when (val current = state) {
+        is UpdateState.Downloading -> {
+            LinearProgressIndicator(progress = { current.progress }, modifier = Modifier.fillMaxWidth())
+            UpdateHint(stringResource(R.string.update_downloading, (current.progress * 100).toInt()))
+        }
+        UpdateState.Installing -> UpdateHint(stringResource(R.string.update_installing))
+        else -> {
+            FilledTonalButton(onClick = {
+                if (Updater.canInstall(context)) {
+                    askedToAllow = false
+                    Updater.start(context, apk.url, apk.size)
+                } else {
+                    askedToAllow = true
+                    context.startActivity(
+                        Intent(
+                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            "package:${context.packageName}".toUri(),
+                        ),
+                    )
+                }
+            }) {
+                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.update_install, release.tag))
+            }
+            when {
+                askedToAllow -> UpdateHint(stringResource(R.string.update_allow))
+                current is UpdateState.Failed -> UpdateHint(
+                    stringResource(
+                        if (current.reason == Reason.DOWNLOAD) {
+                            R.string.update_download_failed
+                        } else {
+                            R.string.update_install_failed
+                        },
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateHint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

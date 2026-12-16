@@ -149,6 +149,13 @@
     <string name="update_none">Up to date</string>
     <string name="update_available">%1$s available</string>
     <string name="update_unknown">Not checked</string>
+    <string name="update_install">Update to %1$s</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_allow">Allow Pacer to install updates, then tap Update again.</string>
+    <string name="update_after_run">You can update after this run.</string>
+    <string name="update_download_failed">The download failed. Check the connection and try again.</string>
+    <string name="update_install_failed">Android didn\'t install the update.</string>
     <string name="source_code">Source code</string>
     <string name="back">Back</string>
     <string name="stat_distance">Distance</string>

@@ -13,9 +13,19 @@ private const val LATEST_URL = "https://git.simoncor.net/api/v1/repos/simon/pace
 private const val TIMEOUT_MS = 5_000
 
 @Serializable
-data class Release(@SerialName("tag_name") val tag: String, @SerialName("html_url") val url: String) {
+data class Release(
+    @SerialName("tag_name") val tag: String,
+    @SerialName("html_url") val url: String,
+    val assets: List<Asset> = emptyList(),
+) {
     val version get() = tag.removePrefix("v")
+
+    /** The APK to update with, when the release has one. */
+    val apk get() = assets.firstOrNull { it.name.endsWith(".apk") }
 }
+
+@Serializable
+data class Asset(val name: String, val size: Long = 0, @SerialName("browser_download_url") val url: String)
 
 private val json = Json { ignoreUnknownKeys = true }
 
