@@ -211,14 +211,6 @@ private fun LiveRunScreen(live: LiveRun) {
         }
 
         if (onBreak && settings.stretchTips) StretchCard(Stretches.forBreak(stats.breakCount - 1))
-
-        LiveMap(
-            live.route,
-            Modifier
-                .fillMaxWidth()
-                .height(240.dp)
-                .clip(RoundedCornerShape(24.dp)),
-        )
     }
 }
 
