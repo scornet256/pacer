@@ -105,10 +105,10 @@
     <string name="demo_add">Add demo runs</string>
     <string name="demo_badge">Demo</string>
     <string name="settings_app_version">App version</string>
-    <string name="update_checking">Checking for updates…</string>
+    <string name="update_checking">Checking…</string>
     <string name="update_none">Up to date</string>
-    <string name="update_available">Version %1$s is available</string>
-    <string name="update_download">Download %1$s</string>
+    <string name="update_available">%1$s available</string>
+    <string name="update_unknown">Not checked</string>
     <string name="source_code">Source code</string>
     <string name="back">Back</string>
     <string name="stat_distance">Distance</string>

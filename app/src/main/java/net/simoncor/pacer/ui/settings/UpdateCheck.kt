@@ -47,3 +47,15 @@ fun isNewer(latest: String, current: String): Boolean {
     }
     return false
 }
+
+enum class UpdateLevel { CURRENT, MINOR, MAJOR }
+
+/** How far [current] is behind [latest]: a higher major version is a major update, anything else newer is minor. */
+fun updateLevel(latest: String, current: String): UpdateLevel {
+    fun major(v: String) = v.substringBefore('-').substringBefore('.').toIntOrNull() ?: 0
+    return when {
+        !isNewer(latest, current) -> UpdateLevel.CURRENT
+        major(latest) > major(current) -> UpdateLevel.MAJOR
+        else -> UpdateLevel.MINOR
+    }
+}

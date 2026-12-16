@@ -26,6 +26,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,9 +43,11 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -81,6 +89,7 @@ import net.simoncor.pacer.sync.PacerJson
 import net.simoncor.pacer.sync.RunDocument
 import net.simoncor.pacer.ui.FloatingBarClearance
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen() {
     val context = LocalContext.current
@@ -88,7 +97,17 @@ fun SettingsScreen() {
     val scope = rememberCoroutineScope()
     val settings by app.settings.settings.collectAsStateWithLifecycle(Settings())
     val demoCount by app.runs.demoCount.collectAsStateWithLifecycle(0)
-    val sensors = remember { sensorReport(context) }
+    // Pull to refresh re-runs the version check and re-reads permissions and sensors.
+    var refreshes by remember { mutableIntStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
+    var latest by remember { mutableStateOf<Release?>(null) }
+    var checked by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshes) {
+        latest = latestRelease()
+        checked = true
+        refreshing = false
+    }
+    val sensors = remember(refreshes) { sensorReport(context) }
     var showStretches by rememberSaveable { mutableStateOf(false) }
     val exporter =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -103,199 +122,209 @@ fun SettingsScreen() {
 
     if (showStretches) StretchSheet(onDismiss = { showStretches = false })
 
-    Column(
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            refreshes++
+        },
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 24.dp, bottom = FloatingBarClearance),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .statusBarsPadding(),
     ) {
-        Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 24.dp, bottom = FloatingBarClearance),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium)
 
-        SettingsCard(stringResource(R.string.settings_appearance)) {
-            Choice(
-                options = ThemeMode.entries,
-                selected = settings.theme,
-                label = {
-                    stringResource(
-                        when (it) {
-                            ThemeMode.SYSTEM -> R.string.theme_system
-                            ThemeMode.LIGHT -> R.string.theme_light
-                            ThemeMode.DARK -> R.string.theme_dark
-                        },
-                    )
-                },
-                onSelect = { scope.launch { app.settings.setTheme(it) } },
-            )
-        }
-
-        SettingsCard(stringResource(R.string.settings_units)) {
-            Choice(
-                options = Units.entries,
-                selected = settings.units,
-                label = {
-                    stringResource(if (it == Units.METRIC) R.string.units_metric else R.string.units_imperial)
-                },
-                onSelect = { scope.launch { app.settings.setUnits(it) } },
-            )
-            Text(
-                stringResource(R.string.settings_speed_display),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Choice(
-                options = SpeedDisplay.entries,
-                selected = settings.speedDisplay,
-                label = {
-                    stringResource(if (it == SpeedDisplay.PACE) R.string.speed_pace else R.string.speed_speed)
-                },
-                onSelect = { scope.launch { app.settings.setSpeedDisplay(it) } },
-            )
-            Text(
-                stringResource(R.string.settings_clock),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Choice(
-                options = ClockFormat.entries,
-                selected = settings.clock,
-                label = {
-                    stringResource(
-                        when (it) {
-                            ClockFormat.SYSTEM -> R.string.theme_system
-                            ClockFormat.H24 -> R.string.clock_24h
-                            ClockFormat.H12 -> R.string.clock_12h
-                        },
-                    )
-                },
-                onSelect = { scope.launch { app.settings.setClock(it) } },
-            )
-        }
-
-        SettingsCard(stringResource(R.string.settings_running)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.auto_breaks), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.auto_breaks_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.width(16.dp))
-                Switch(
-                    checked = settings.autoBreaks,
-                    onCheckedChange = { scope.launch { app.settings.setAutoBreaks(it) } },
+            SettingsCard(stringResource(R.string.settings_appearance)) {
+                Choice(
+                    options = ThemeMode.entries,
+                    selected = settings.theme,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                ThemeMode.SYSTEM -> R.string.theme_system
+                                ThemeMode.LIGHT -> R.string.theme_light
+                                ThemeMode.DARK -> R.string.theme_dark
+                            },
+                        )
+                    },
+                    onSelect = { scope.launch { app.settings.setTheme(it) } },
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.stretch_tips), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.stretch_tips_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.width(16.dp))
-                Switch(
-                    checked = settings.stretchTips,
-                    onCheckedChange = { scope.launch { app.settings.setStretchTips(it) } },
+
+            SettingsCard(stringResource(R.string.settings_units)) {
+                Choice(
+                    options = Units.entries,
+                    selected = settings.units,
+                    label = {
+                        stringResource(if (it == Units.METRIC) R.string.units_metric else R.string.units_imperial)
+                    },
+                    onSelect = { scope.launch { app.settings.setUnits(it) } },
+                )
+                Text(
+                    stringResource(R.string.settings_speed_display),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Choice(
+                    options = SpeedDisplay.entries,
+                    selected = settings.speedDisplay,
+                    label = {
+                        stringResource(if (it == SpeedDisplay.PACE) R.string.speed_pace else R.string.speed_speed)
+                    },
+                    onSelect = { scope.launch { app.settings.setSpeedDisplay(it) } },
+                )
+                Text(
+                    stringResource(R.string.settings_clock),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Choice(
+                    options = ClockFormat.entries,
+                    selected = settings.clock,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                ClockFormat.SYSTEM -> R.string.theme_system
+                                ClockFormat.H24 -> R.string.clock_24h
+                                ClockFormat.H12 -> R.string.clock_12h
+                            },
+                        )
+                    },
+                    onSelect = { scope.launch { app.settings.setClock(it) } },
                 )
             }
-            if (settings.stretchTips) {
-                TextButton(onClick = { showStretches = true }) { Text(stringResource(R.string.stretch_preview)) }
-            }
-            Text(
-                stringResource(R.string.settings_alarms),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Choice(
-                options = AlarmMode.entries,
-                selected = settings.alarms,
-                label = {
-                    stringResource(
-                        when (it) {
-                            AlarmMode.BOTH -> R.string.alarms_both
-                            AlarmMode.SOUND -> R.string.alarms_sound
-                            AlarmMode.VIBRATION -> R.string.alarms_vibration
-                        },
-                    )
-                },
-                onSelect = { scope.launch { app.settings.setAlarms(it) } },
-            )
-        }
 
-        SettingsCard(stringResource(R.string.settings_permissions)) {
-            PermissionRows()
-        }
-
-        SettingsCard(stringResource(R.string.sensors_title)) {
-            SensorRows(sensors)
-        }
-
-        SettingsCard(stringResource(R.string.settings_backup)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.health_connect), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.health_connect_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SettingsCard(stringResource(R.string.settings_running)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.auto_breaks), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.auto_breaks_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Switch(
+                        checked = settings.autoBreaks,
+                        onCheckedChange = { scope.launch { app.settings.setAutoBreaks(it) } },
                     )
                 }
-                Spacer(Modifier.width(16.dp))
-                Switch(
-                    checked = settings.healthConnect,
-                    onCheckedChange = { on ->
-                        when {
-                            !on -> scope.launch { app.settings.setHealthConnect(false) }
-                            !HealthConnect.available(context) -> Toast.makeText(
-                                context,
-                                R.string.health_connect_missing,
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                            else -> healthPermissions.launch(HealthConnect.permissions)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.stretch_tips), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.stretch_tips_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Switch(
+                        checked = settings.stretchTips,
+                        onCheckedChange = { scope.launch { app.settings.setStretchTips(it) } },
+                    )
+                }
+                if (settings.stretchTips) {
+                    TextButton(onClick = { showStretches = true }) { Text(stringResource(R.string.stretch_preview)) }
+                }
+                Text(
+                    stringResource(R.string.settings_alarms),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Choice(
+                    options = AlarmMode.entries,
+                    selected = settings.alarms,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                AlarmMode.BOTH -> R.string.alarms_both
+                                AlarmMode.SOUND -> R.string.alarms_sound
+                                AlarmMode.VIBRATION -> R.string.alarms_vibration
+                            },
+                        )
+                    },
+                    onSelect = { scope.launch { app.settings.setAlarms(it) } },
+                )
+            }
+
+            SettingsCard(stringResource(R.string.settings_permissions)) {
+                PermissionRows(refreshes)
+            }
+
+            SettingsCard(stringResource(R.string.sensors_title)) {
+                SensorRows(sensors)
+            }
+
+            SettingsCard(stringResource(R.string.settings_backup)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.health_connect), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.health_connect_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Switch(
+                        checked = settings.healthConnect,
+                        onCheckedChange = { on ->
+                            when {
+                                !on -> scope.launch { app.settings.setHealthConnect(false) }
+                                !HealthConnect.available(context) -> Toast.makeText(
+                                    context,
+                                    R.string.health_connect_missing,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                else -> healthPermissions.launch(HealthConnect.permissions)
+                            }
+                        },
+                    )
+                }
+                Text(
+                    stringResource(R.string.backup_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FilledTonalButton(onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") }) {
+                    Text(stringResource(R.string.backup_export))
+                }
+            }
+
+            SettingsCard(stringResource(R.string.settings_demo)) {
+                Text(
+                    if (demoCount > 0) {
+                        pluralStringResource(R.plurals.demo_present, demoCount, demoCount)
+                    } else {
+                        stringResource(R.string.demo_absent)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FilledTonalButton(
+                    onClick = {
+                        scope.launch {
+                            if (demoCount > 0) app.runs.deleteDemoRuns() else app.addDemoRuns()
                         }
                     },
-                )
+                ) {
+                    Text(stringResource(if (demoCount > 0) R.string.demo_remove else R.string.demo_add))
+                }
             }
-            Text(
-                stringResource(R.string.backup_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FilledTonalButton(onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") }) {
-                Text(stringResource(R.string.backup_export))
-            }
-        }
 
-        SettingsCard(stringResource(R.string.settings_demo)) {
-            Text(
-                if (demoCount > 0) {
-                    pluralStringResource(R.plurals.demo_present, demoCount, demoCount)
-                } else {
-                    stringResource(R.string.demo_absent)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FilledTonalButton(
-                onClick = {
-                    scope.launch {
-                        if (demoCount > 0) app.runs.deleteDemoRuns() else app.addDemoRuns()
-                    }
-                },
-            ) {
-                Text(stringResource(if (demoCount > 0) R.string.demo_remove else R.string.demo_add))
+            SettingsCard(stringResource(R.string.settings_app_version)) {
+                AppVersion(latest, checked)
             }
-        }
-
-        SettingsCard(stringResource(R.string.settings_app_version)) {
-            AppVersion()
         }
     }
 }
@@ -391,43 +420,51 @@ private fun <T> Choice(options: List<T>, selected: T, label: @Composable (T) -> 
 
 /** The installed version, whether a newer release exists, and links to it and to the source. */
 @Composable
-private fun AppVersion() {
+private fun AppVersion(latest: Release?, checked: Boolean) {
     val context = LocalContext.current
-    var latest by remember { mutableStateOf<Release?>(null) }
-    var checked by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        latest = latestRelease()
-        checked = true
-    }
-    val current = BuildConfig.VERSION_NAME
-    val update = latest?.takeIf { isNewer(it.version, current) }
+    val current = "v" + BuildConfig.VERSION_NAME
+    val release = latest
+    val level = release?.let { updateLevel(it.version, BuildConfig.VERSION_NAME) }
     fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
 
-    Column {
-        Text(current, style = MaterialTheme.typography.bodyLarge)
-        // A failed check stays silent: nothing the runner can do about it here.
-        val status = when {
-            !checked -> stringResource(R.string.update_checking)
-            update != null -> stringResource(R.string.update_available, update.version)
-            latest != null -> stringResource(R.string.update_none)
-            else -> null
-        }
-        if (status != null) {
-            Text(
-                status,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (update != null) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        }
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    when {
+        !checked -> StatusRow(
+            icon = Icons.Rounded.Refresh,
+            ok = false,
+            name = current,
+            status = stringResource(R.string.update_checking),
+        )
+        // Offline or server down: say so quietly, like a missing sensor.
+        release == null -> StatusRow(
+            icon = Icons.Rounded.RemoveCircleOutline,
+            ok = false,
+            name = current,
+            status = stringResource(R.string.update_unknown),
+        )
+        level == UpdateLevel.CURRENT -> StatusRow(
+            icon = Icons.Rounded.CheckCircle,
+            ok = true,
+            name = current,
+            status = stringResource(R.string.update_none),
+            color = if (dark) SoftGreenDark else SoftGreenLight,
+        )
+        else -> StatusRow(
+            icon = Icons.Rounded.Warning,
+            ok = false,
+            name = current,
+            status = stringResource(R.string.update_available, release.tag),
+            onClick = { open(release.url) },
+            color = if (level == UpdateLevel.MAJOR) {
+                MaterialTheme.colorScheme.error
+            } else if (dark) {
+                OrangeDark
+            } else {
+                OrangeLight
+            },
+        )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        if (update != null) LinkButton(stringResource(R.string.update_download, update.version)) { open(update.url) }
-        LinkButton(stringResource(R.string.source_code)) { open(REPO_URL) }
-    }
+    LinkButton(stringResource(R.string.source_code)) { open(REPO_URL) }
 }
 
 @Composable
@@ -438,3 +475,8 @@ private fun LinkButton(text: String, onClick: () -> Unit) {
         Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
     }
 }
+
+private val SoftGreenDark = Color(0xFF81C784)
+private val SoftGreenLight = Color(0xFF388E3C)
+private val OrangeDark = Color(0xFFFFB74D)
+private val OrangeLight = Color(0xFFEF6C00)

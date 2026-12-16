@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -44,10 +45,17 @@ import net.simoncor.pacer.sensors.SensorCheck
 
 /**
  * One row of a settings table: icon, name, and a status on the right. A row with an [onClick] needs attention:
- * its status is shown in the error colour with a link icon.
+ * its status is shown in the error colour with a link icon. [color] overrides the colour of icons and status.
  */
 @Composable
-private fun StatusRow(icon: ImageVector, ok: Boolean, name: String, status: String, onClick: (() -> Unit)? = null) {
+internal fun StatusRow(
+    icon: ImageVector,
+    ok: Boolean,
+    name: String,
+    status: String,
+    onClick: (() -> Unit)? = null,
+    color: Color? = null,
+) {
     val attention = onClick != null
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -61,6 +69,7 @@ private fun StatusRow(icon: ImageVector, ok: Boolean, name: String, status: Stri
             contentDescription = null,
             modifier = Modifier.size(20.dp),
             tint = when {
+                color != null -> color
                 attention -> MaterialTheme.colorScheme.error
                 ok -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.outline
@@ -70,15 +79,16 @@ private fun StatusRow(icon: ImageVector, ok: Boolean, name: String, status: Stri
         Text(name, modifier = Modifier.weight(1f))
         Text(
             status,
-            color = if (attention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            color =
+            color ?: if (attention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (attention) {
             Spacer(Modifier.size(8.dp))
             Icon(
                 Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = stringResource(R.string.open_app_settings),
+                contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.error,
+                tint = color ?: MaterialTheme.colorScheme.error,
             )
         }
     }
@@ -129,7 +139,7 @@ private fun checks(context: Context): List<Check> {
 
 /** Whether the phone is set up for long runs with the screen off; each problem links to the app's settings. */
 @Composable
-fun PermissionRows() {
+fun PermissionRows(refreshes: Int = 0) {
     val context = LocalContext.current
     // Re-check when coming back from the system settings.
     var resumes by remember { mutableIntStateOf(0) }
@@ -137,7 +147,7 @@ fun PermissionRows() {
         resumes++
         onPauseOrDispose {}
     }
-    val list = remember(resumes) { checks(context) }
+    val list = remember(resumes, refreshes) { checks(context) }
     val openSettings = {
         context.startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
