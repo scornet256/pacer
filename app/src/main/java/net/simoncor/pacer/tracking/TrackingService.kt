@@ -15,6 +15,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -35,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
+import net.simoncor.pacer.BuildConfig
 import net.simoncor.pacer.MainActivity
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
@@ -66,6 +68,15 @@ class TrackingService : Service() {
     private var lastCheckpoint = 0L
     private var route: List<LatLon> = emptyList()
     private var wakeLock: PowerManager.WakeLock? = null
+
+    // Debug log (Settings > Debug); null when off.
+    private var trace: DebugTrace? = null
+    private var traceDecided = false
+    private var stepsThisSecond = 0
+    private var lastStepSecond = -1L
+    private var lastTickAt = 0L
+    private var lastFixAt = 0L
+    private var lastPowerAt = 0L
     private val cues by lazy { CuePlayer(this) }
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
 
@@ -79,6 +90,7 @@ class TrackingService : Service() {
         override fun onSensorChanged(event: SensorEvent) {
             val ageMs = (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000
             tracker?.onStep(System.currentTimeMillis() - ageMs)
+            stepsThisSecond++
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -124,6 +136,11 @@ class TrackingService : Service() {
             app.settings.settings.collect {
                 settings = it
                 tracker?.autoBreaks = it.autoBreaks
+                // Decided once per run, at its start.
+                if (!traceDecided) {
+                    traceDecided = true
+                    if (it.debugLog) tracker?.let { run -> openTrace(run) }
+                }
             }
         }
         lastCueMs = -1
@@ -133,6 +150,54 @@ class TrackingService : Service() {
                 delay(500)
             }
         }
+    }
+
+    private fun openTrace(run: RunTracker) {
+        val log = DebugTrace.open(DebugTrace.dir(this), run.startTime)
+        trace = log
+        run.trace = { type, fields -> log.event(type, fields) }
+        fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        log.event(
+            "start",
+            mapOf(
+                "run_id" to run.id,
+                "app" to BuildConfig.VERSION_NAME,
+                "device" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                "android" to Build.VERSION.RELEASE,
+                "sdk" to Build.VERSION.SDK_INT,
+                "schedule" to schedule?.label,
+                "auto_breaks" to settings.autoBreaks,
+                "alarms" to settings.alarms.name,
+                "fine_location" to granted(Manifest.permission.ACCESS_FINE_LOCATION),
+                "activity" to granted(Manifest.permission.ACTIVITY_RECOGNITION),
+                "step_detector" to (
+                    getSystemService(SensorManager::class.java)
+                        .getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null
+                    ),
+                "battery_unrestricted" to getSystemService(PowerManager::class.java)
+                    .isIgnoringBatteryOptimizations(packageName),
+            ),
+        )
+        log.flush()
+    }
+
+    private fun tracePower(now: Long) {
+        val log = trace ?: return
+        if (now - lastPowerAt < POWER_EVERY_MS) return
+        lastPowerAt = now
+        val power = getSystemService(PowerManager::class.java)
+        val battery = getSystemService(BatteryManager::class.java)
+        log.event(
+            "power",
+            mapOf(
+                "battery" to battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
+                "charging" to battery.isCharging,
+                "power_save" to power.isPowerSaveMode,
+                "idle" to power.isDeviceIdleMode,
+                "interactive" to power.isInteractive,
+            ),
+            now,
+        )
     }
 
     private fun startLocation() {
@@ -153,6 +218,9 @@ class TrackingService : Service() {
     }
 
     private fun onLocation(location: Location) {
+        val now = System.currentTimeMillis()
+        if (lastFixAt > 0 && now - lastFixAt > FIX_GAP_MS) trace?.event("fix_gap", mapOf("ms" to now - lastFixAt))
+        lastFixAt = now
         val altitude = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && location.hasMslAltitude() ->
                 location.mslAltitudeMeters
@@ -173,11 +241,27 @@ class TrackingService : Service() {
     private fun tick() {
         val run = tracker ?: return
         val now = System.currentTimeMillis()
+        trace?.let { log ->
+            // A late tick means the phone held the app back (CPU suspended, Doze).
+            if (lastTickAt > 0 && now - lastTickAt > STALL_MS) log.event("stall", mapOf("ms" to now - lastTickAt))
+            val second = now / 1000
+            if (second != lastStepSecond) {
+                if (lastStepSecond >= 0) log.event("steps", mapOf("n" to stepsThisSecond))
+                stepsThisSecond = 0
+                lastStepSecond = second
+                log.flush()
+            }
+            tracePower(now)
+        }
+        lastTickAt = now
         run.tick(now)
         val elapsed = now - run.startTime
         schedule?.let { plan ->
             // After a long stall play only the latest cue, not a burst.
-            ScheduleClock.cues(plan, lastCueMs, elapsed).lastOrNull()?.let { cues.play(it, settings.alarms) }
+            ScheduleClock.cues(plan, lastCueMs, elapsed).lastOrNull()?.let {
+                cues.play(it, settings.alarms)
+                trace?.event("cue", mapOf("cue" to it.name, "from_ms" to lastCueMs, "elapsed_ms" to elapsed))
+            }
         }
         lastCueMs = elapsed
         update(now, force = false)
@@ -185,6 +269,7 @@ class TrackingService : Service() {
             lastCheckpoint = now
             val checkpoint = run.checkpoint(now, schedule?.label)
             app.appScope.launch(Dispatchers.IO) { Checkpoints.write(this@TrackingService, checkpoint) }
+            trace?.event("checkpoint", mapOf("points" to run.pointCount, "distance" to run.distanceM))
         }
     }
 
@@ -197,6 +282,7 @@ class TrackingService : Service() {
             schedule = schedule,
             position = schedule?.let { ScheduleClock.at(it, now - run.startTime) },
             route = route,
+            debugLog = trace != null,
         )
         Tracking.publish(live)
         val second = now / 1000
@@ -212,10 +298,25 @@ class TrackingService : Service() {
         cleanup()
         val now = System.currentTimeMillis()
         val recorded = run.finish(now, schedule?.label)
+        val keep = recorded.points.size >= 2 && recorded.endTime - recorded.startTime >= MIN_RUN_MS
+        trace?.let { log ->
+            log.event(
+                "finish",
+                mapOf(
+                    "kept" to keep,
+                    "points" to recorded.points.size,
+                    "segments" to recorded.segments.size,
+                    "run_m" to recorded.runDistanceM,
+                    "walk_m" to recorded.walkDistanceM,
+                    "duration_ms" to recorded.endTime - recorded.startTime,
+                ),
+            )
+            log.close()
+        }
+        trace = null
         Tracking.publish(null)
         app.appScope.launch {
             Checkpoints.delete(this@TrackingService)
-            val keep = recorded.points.size >= 2 && recorded.endTime - recorded.startTime >= MIN_RUN_MS
             Tracking.finished(Finished(if (keep) app.runs.save(recorded) else null))
             if (keep && settings.healthConnect) {
                 runCatching { HealthConnect.write(this@TrackingService, recorded) }
@@ -238,7 +339,10 @@ class TrackingService : Service() {
 
     override fun onDestroy() {
         // Killed without Stop: save what we have.
-        if (tracker != null) finish()
+        if (tracker != null) {
+            trace?.event("destroy")
+            finish()
+        }
         scope.cancel()
         super.onDestroy()
     }
@@ -337,6 +441,9 @@ class TrackingService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val CHECKPOINT_MS = 15_000L
         private const val MIN_RUN_MS = 60_000L
+        private const val POWER_EVERY_MS = 60_000L
+        private const val STALL_MS = 2_000L
+        private const val FIX_GAP_MS = 3_000L
 
         // Notification.Builder#setRequestPromotedOngoing is not in the API 36 stubs yet; this is the extra it sets.
         private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"

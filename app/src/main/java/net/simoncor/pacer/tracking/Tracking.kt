@@ -19,6 +19,8 @@ data class LiveRun(
     val schedule: Schedule?,
     val position: SchedulePosition?,
     val route: List<LatLon>,
+    /** This run writes a debug log. */
+    val debugLog: Boolean = false,
 )
 
 /** The outcome of Stop: the saved run's id, or null when it was too short to keep. */

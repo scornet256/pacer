@@ -87,6 +87,8 @@ import net.simoncor.pacer.stretch.Stretches
 import net.simoncor.pacer.sync.ExportBundle
 import net.simoncor.pacer.sync.PacerJson
 import net.simoncor.pacer.sync.RunDocument
+import net.simoncor.pacer.sync.RunImport
+import net.simoncor.pacer.tracking.DebugTrace
 import net.simoncor.pacer.ui.FloatingBarClearance
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,6 +115,11 @@ fun SettingsScreen() {
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             if (uri != null) scope.launch { exportRuns(context, app, uri) }
         }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { importRuns(context, app, uri) }
+    }
+    // Number of debug logs on the phone; re-read on pull to refresh and after toggling.
+    val debugLogs = remember(refreshes, settings.debugLog) { DebugTrace.list(DebugTrace.dir(context)).size }
 
     val healthPermissions = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract(),
@@ -296,8 +303,44 @@ fun SettingsScreen() {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FilledTonalButton(onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") }) {
-                    Text(stringResource(R.string.backup_export))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledTonalButton(onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") }) {
+                        Text(stringResource(R.string.backup_export))
+                    }
+                    // Mail and chat apps often save attachments without the JSON type.
+                    FilledTonalButton(onClick = { importer.launch(arrayOf("application/json", "*/*")) }) {
+                        Text(stringResource(R.string.backup_import))
+                    }
+                }
+            }
+
+            SettingsCard(stringResource(R.string.settings_debug)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.debug_log), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.debug_log_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Switch(
+                        checked = settings.debugLog,
+                        onCheckedChange = { scope.launch { app.settings.setDebugLog(it) } },
+                    )
+                }
+                Text(
+                    if (debugLogs > 0) {
+                        pluralStringResource(R.plurals.debug_kept, debugLogs, debugLogs)
+                    } else {
+                        stringResource(R.string.debug_none)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FilledTonalButton(enabled = debugLogs > 0, onClick = { scope.launch { shareDebugLog(context) } }) {
+                    Text(stringResource(R.string.debug_share))
                 }
             }
 
@@ -327,6 +370,38 @@ fun SettingsScreen() {
             }
         }
     }
+}
+
+private suspend fun importRuns(context: Context, app: PacerApplication, uri: Uri) {
+    val plan = withContext(Dispatchers.IO) {
+        runCatching {
+            val json = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+            val documents = json?.let { RunImport.read(it) } ?: return@runCatching null
+            RunImport.plan(documents, app.runs.uuids()).also { plan -> plan.runs.forEach { app.runs.save(it) } }
+        }.getOrNull()
+    }
+    val res = context.resources
+    val message = if (plan == null) {
+        context.getString(R.string.import_not_pacer)
+    } else {
+        listOfNotNull(
+            res.getQuantityString(R.plurals.import_done, plan.runs.size, plan.runs.size),
+            plan.duplicates.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.import_duplicates, it, it) },
+            plan.invalid.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.import_invalid, it, it) },
+        ).joinToString(" · ")
+    }
+    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+}
+
+private suspend fun shareDebugLog(context: Context) {
+    val uri = withContext(Dispatchers.IO) { runCatching { DebugTrace.share(context) }.getOrNull() } ?: return
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "application/gzip"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, "Pacer debug log")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.debug_share_title)))
 }
 
 private suspend fun exportRuns(context: Context, app: PacerApplication, uri: Uri) {

@@ -23,6 +23,9 @@ interface RunDao {
     @Query("SELECT * FROM runs ORDER BY startTime")
     suspend fun allRuns(): List<RunEntity>
 
+    @Query("SELECT uuid FROM runs")
+    suspend fun uuids(): List<String>
+
     @Query("SELECT * FROM runs WHERE syncState = 'PENDING' ORDER BY startTime")
     suspend fun pendingSync(): List<RunEntity>
 

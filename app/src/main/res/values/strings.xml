@@ -105,6 +105,31 @@
     <string name="demo_add">Add demo runs</string>
     <string name="demo_badge">Demo</string>
     <string name="settings_app_version">App version</string>
+    <string name="settings_debug">Debug</string>
+    <string name="debug_log">Debug log</string>
+    <string name="debug_log_hint">Records GPS and sensor detail of each run on this phone, including your location. It is only shared when you share it.</string>
+    <string name="debug_share">Share debug log</string>
+    <string name="debug_share_title">Share the latest debug log</string>
+    <string name="debug_none">No logs yet. Turn it on before a run.</string>
+    <string name="debug_on_run">Debug log on</string>
+    <plurals name="debug_kept">
+        <item quantity="one">%d log kept, newest is shared</item>
+        <item quantity="other">%d logs kept, newest is shared</item>
+    </plurals>
+    <string name="backup_import">Import runs</string>
+    <string name="import_not_pacer">Not a Pacer export</string>
+    <plurals name="import_done">
+        <item quantity="one">Imported %d run</item>
+        <item quantity="other">Imported %d runs</item>
+    </plurals>
+    <plurals name="import_duplicates">
+        <item quantity="one">%d was already here</item>
+        <item quantity="other">%d were already here</item>
+    </plurals>
+    <plurals name="import_invalid">
+        <item quantity="one">%d could not be read</item>
+        <item quantity="other">%d could not be read</item>
+    </plurals>
     <string name="update_checking">Checking…</string>
     <string name="update_none">Up to date</string>
     <string name="update_available">%1$s available</string>
@@ -124,7 +149,7 @@
     <string name="stretch_tips_hint">Show a short stretch with an animation while you take a break.</string>
     <string name="stretch_preview">Show the stretches</string>
     <string name="settings_backup">Backup and sync</string>
-    <string name="backup_hint">Sync with pacer.simoncor.net comes later. You can already export all runs as a JSON file.</string>
+    <string name="backup_hint">Sync with pacer.simoncor.net comes later. You can already export all runs as a JSON file and import it again, on this phone or another.</string>
     <string name="backup_export">Export runs</string>
     <plurals name="backup_done">
         <item quantity="one">Exported %1$d run</item>

@@ -71,6 +71,17 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Shares the debug log with other apps (Settings > Debug). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <service
             android:name=".tracking.TrackingService"
             android:exported="false"

@@ -136,4 +136,27 @@ class TrackingTest {
         assertEquals(direct.points.size, restored.points.size)
         assertEquals(direct.id, restored.id)
     }
+
+    @Test
+    fun traceExplainsDecisions() {
+        val events = mutableListOf<Pair<String, Map<String, Any?>>>()
+        val t0 = 0L
+        val tracker = RunTracker(startTime = t0).apply { trace = { type, fields -> events += type to fields } }
+        val a = LatLon(52.3, 4.65)
+        tracker.onFix(Fix(1000, a, 5f))
+        tracker.onFix(Fix(2000, Geo.offset(a, 0.0, 3.0), 60f))
+        tracker.onFix(Fix(3000, Geo.offset(a, 0.0, 200.0), 5f))
+        tracker.onFix(Fix(4000, Geo.offset(a, 0.0, 0.5), 5f, 0.1f))
+        val results = events.filter { it.first == "fix" }.map { it.second["result"] }
+        assertEquals(listOf("kept", "accuracy", "jump", "jitter"), results)
+
+        events.clear()
+        var at = feed(tracker, 4_000, List(60) { 3.0 }, a)
+        feed(tracker, 64_000, List(30) { 1.3 }, at)
+        val segment = events.single { it.first == "segment" }.second
+        assertEquals("WALK", segment["type"])
+        assertEquals(true, segment["auto"])
+        // One tick event per second, not per call.
+        assertEquals(90, events.count { it.first == "tick" })
+    }
 }

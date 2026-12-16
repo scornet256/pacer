@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -279,6 +280,14 @@ private fun LiveRunScreen(live: LiveRun) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StateChip(stats.state, stats.autoState)
+            if (live.debugLog) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(R.string.debug_on_run),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
             Spacer(Modifier.weight(1f))
             Text(
                 stats.accuracyM?.takeIf { stats.hasFix }?.let { stringResource(R.string.gps_ok, it.toInt()) }

@@ -53,6 +53,24 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
     private var candidateSince: Long? = null
     private var movingSince: Long? = null
     private var lastAccuracy: Float? = null
+    private var lastTraceSecond = -1L
+
+    /** Debug trace: every decision the tracker makes, for the debug log (docs/debug-log.md). */
+    var trace: ((type: String, fields: Map<String, Any?>) -> Unit)? = null
+
+    private fun fixTrace(fix: Fix, result: String, speed: Double? = null) = trace?.invoke(
+        "fix",
+        mapOf(
+            "fix_t" to fix.time,
+            "lat" to fix.position.lat,
+            "lon" to fix.position.lon,
+            "acc" to fix.accuracyM,
+            "reported" to fix.speedMps,
+            "speed" to speed,
+            "alt" to fix.altitudeM,
+            "result" to result,
+        ),
+    )
 
     var distanceM = 0.0
         private set
@@ -93,12 +111,12 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
     /** Returns false when the fix is dropped as too inaccurate or impossible. */
     fun onFix(fix: Fix): Boolean {
         lastAccuracy = fix.accuracyM
-        if (fix.accuracyM > MAX_ACCURACY_M) return false
+        if (fix.accuracyM > MAX_ACCURACY_M) return false.also { fixTrace(fix, "accuracy") }
         val prev = points.lastOrNull()
-        if (prev != null && fix.time <= prev.time) return false
+        if (prev != null && fix.time <= prev.time) return false.also { fixTrace(fix, "stale") }
         val d = prev?.let { Geo.distanceM(it.position, fix.position) } ?: 0.0
         val dt = prev?.let { (fix.time - it.time) / 1000.0 } ?: 0.0
-        if (prev != null && d / dt > MAX_SPEED_MPS) return false
+        if (prev != null && d / dt > MAX_SPEED_MPS) return false.also { fixTrace(fix, "jump") }
 
         val moved = if (prev != null) d / dt else null
         // Some receivers report 0 while you clearly move; then the positions win.
@@ -118,7 +136,7 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
         if (prev != null) {
             val accuracy = min(max(fix.accuracyM, prev.accuracyM), 10f)
             val still = reported != null && reported < 0.5
-            if (d < accuracy * 0.5 || (still && d < accuracy * 1.5)) return true
+            if (d < accuracy * 0.5 || (still && d < accuracy * 1.5)) return true.also { fixTrace(fix, "jitter", speed) }
         }
 
         points += TrackPoint(
@@ -131,6 +149,7 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
             cadenceSpm = cadence(fix.time),
         )
         distanceM += d
+        fixTrace(fix, "kept", speed)
         return true
     }
 
@@ -138,11 +157,30 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
     fun tick(now: Long) {
         val speed = speed(now)
         val cadence = cadence(now)
+        if (trace != null && now / 1000 != lastTraceSecond) {
+            lastTraceSecond = now / 1000
+            trace?.invoke(
+                "tick",
+                mapOf(
+                    "speed" to speed,
+                    "recent" to recentSpeed(now),
+                    "cadence" to cadence,
+                    "state" to state.name,
+                    "auto" to segments.last().auto,
+                    "manual" to manualBreak,
+                    "candidate_ms" to candidateSince?.let { now - it },
+                    "distance" to distanceM,
+                ),
+            )
+        }
         // An automatic break that began standing still becomes a walk once you move on.
         val last = segments.last()
         if (last.type == SegmentType.STAND && last.auto && speed != null && speed > 0.8) {
             val since = movingSince ?: now.also { movingSince = it }
-            if (now - since >= 3_000) segments[segments.lastIndex] = last.copy(type = SegmentType.WALK)
+            if (now - since >= 3_000) {
+                segments[segments.lastIndex] = last.copy(type = SegmentType.WALK)
+                trace?.invoke("segment", mapOf("type" to "WALK", "auto" to true, "from" to "STAND", "at" to now))
+            }
         } else {
             movingSince = null
         }
@@ -177,6 +215,7 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
     /** The Break / Resume button. Resuming from an automatic break works too. */
     fun toggleBreak(now: Long) {
         candidateSince = null
+        trace?.invoke("break_button", mapOf("state" to state.name))
         if (state == SegmentType.RUN) {
             manualBreak = true
             switchTo(SegmentType.WALK, now, auto = false)
@@ -189,6 +228,10 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
     private fun switchTo(type: SegmentType, at: Long, auto: Boolean) {
         val current = segments.last()
         val start = max(at, current.startTime)
+        trace?.invoke(
+            "segment",
+            mapOf("type" to type.name, "auto" to auto, "from" to current.type.name, "at" to start, "requested" to at),
+        )
         if (start == current.startTime) {
             segments[segments.lastIndex] = OpenSegment(type, start, auto)
             return

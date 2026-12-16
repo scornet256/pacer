@@ -29,6 +29,7 @@ data class Settings(
     val autoBreaks: Boolean = true,
     val alarms: AlarmMode = AlarmMode.BOTH,
     val healthConnect: Boolean = false,
+    val debugLog: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -44,6 +45,7 @@ class SettingsRepository(private val context: Context) {
     private val autoBreaks = booleanPreferencesKey("auto_breaks")
     private val alarms = stringPreferencesKey("alarms")
     private val healthConnect = booleanPreferencesKey("health_connect")
+    private val debugLog = booleanPreferencesKey("debug_log")
     private val schedulesKey = stringPreferencesKey("schedules")
     private val selectedKey = stringPreferencesKey("selected_schedule")
 
@@ -58,6 +60,7 @@ class SettingsRepository(private val context: Context) {
             autoBreaks = p[autoBreaks] ?: true,
             alarms = p[alarms]?.let { runCatching { AlarmMode.valueOf(it) }.getOrNull() } ?: AlarmMode.BOTH,
             healthConnect = p[healthConnect] ?: false,
+            debugLog = p[debugLog] ?: false,
         )
     }
 
@@ -107,6 +110,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAutoBreaks(value: Boolean) = context.dataStore.edit { it[autoBreaks] = value }
 
     suspend fun setHealthConnect(value: Boolean) = context.dataStore.edit { it[healthConnect] = value }
+
+    suspend fun setDebugLog(value: Boolean) = context.dataStore.edit { it[debugLog] = value }
 
     suspend fun setAlarms(value: AlarmMode) = context.dataStore.edit { it[alarms] = value.name }
 

@@ -81,6 +81,9 @@ class RunRepository(private val dao: RunDao) {
     /** Every run with its track, oldest first; for export and backup. */
     suspend fun allDetails(): List<RunDetail> = dao.allRuns().map { detail(it) }
 
+    /** The ids of all runs on the phone, to skip duplicates on import. */
+    suspend fun uuids(): Set<String> = dao.uuids().toSet()
+
     /** Runs a server does not have yet. Nothing reads this until sync exists. */
     suspend fun pendingSync(): List<RunEntity> = dao.pendingSync()
 
