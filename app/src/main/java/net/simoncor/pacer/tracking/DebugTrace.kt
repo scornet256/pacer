@@ -31,7 +31,11 @@ class DebugTrace private constructor(val file: File) {
 
     @Synchronized
     fun close() {
-        val _ = runCatching { writer.close() }
+        try {
+            writer.close()
+        } catch (ignored: java.io.IOException) {
+            // Closing a broken trace file is best effort.
+        }
         if (current === this) current = null
     }
 

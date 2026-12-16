@@ -40,9 +40,11 @@ class PacerApplication : Application() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             DebugTrace.current?.let {
-                val _ = runCatching {
+                try {
                     it.event("crash", mapOf("thread" to thread.name, "error" to error.stackTraceToString()))
                     it.flush()
+                } catch (ignored: Throwable) {
+                    // Best effort: the crash itself still goes to the previous handler below.
                 }
             }
             previous?.uncaughtException(thread, error)

@@ -13,6 +13,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 import net.simoncor.pacer.domain.Cue
 import net.simoncor.pacer.settings.AlarmMode
 
@@ -39,7 +40,12 @@ class CuePlayer(private val context: Context) {
 
     fun play(cue: Cue, mode: AlarmMode) {
         if (mode != AlarmMode.VIBRATION) {
-            val _ = runCatching { tone(cue) }
+            try {
+                tone(cue)
+            } catch (e: Exception) {
+                // No sound (audio busy or unavailable) must never stop the run; the vibration still comes.
+                Log.w("Pacer", "Cue sound failed", e)
+            }
         }
         if (mode != AlarmMode.SOUND) vibrate(cue)
     }
