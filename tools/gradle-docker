@@ -6,9 +6,9 @@ image="cr.simoncor.net/ghcr/cirruslabs/android-sdk:36"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/pacer-gradle"
 mkdir -p "$cache"
 
-# The image ships platform 36; the app compiles against 37. Its SDK is root-owned, so the build (run as you) cannot
+# The image ships platform 36; the app compiles against 37.1. Its SDK is root-owned, so the build (run as you) cannot
 # install into it: install the platform once into the cache and mount it in. CI runs as root and installs it itself.
-platform="android-37.0"
+platform="android-37.1"
 if [ ! -d "$cache/sdk-extra/platforms/$platform" ]; then
   docker run --rm -v "$cache:/cache" "$image" sh -c \
     "yes | sdkmanager --sdk_root=/cache/sdk-extra 'platforms;$platform' >/dev/null \

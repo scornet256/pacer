@@ -67,6 +67,7 @@ import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.ui.FloatingBarClearance
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.common.EmptyState
+import net.simoncor.pacer.ui.common.currentLocale
 
 // Built per call so a locale change while the app runs is picked up.
 private fun dayFormat() = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.getDefault())
@@ -281,7 +282,7 @@ private fun MonthHeader(month: String, runs: List<RunEntity>, format: Formatter)
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
     ) {
         Text(
-            month.replaceFirstChar { it.titlecase(Locale.getDefault()) },
+            month.replaceFirstChar { it.titlecase(currentLocale()) },
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
@@ -302,6 +303,7 @@ private fun RunListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val locale = currentLocale()
     ListItem(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
@@ -333,9 +335,6 @@ private fun RunListItem(
                     },
                 )
             }
-        },
-        headlineContent = {
-            Text(run.title().replaceFirstChar { it.titlecase(Locale.getDefault()) })
         },
         supportingContent = {
             Row {
@@ -373,7 +372,9 @@ private fun RunListItem(
         } else {
             null
         },
-    )
+    ) {
+        Text(run.title().replaceFirstChar { it.titlecase(locale) })
+    }
 }
 
 private const val SPRING_BACK_MS = 300L

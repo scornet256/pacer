@@ -22,7 +22,10 @@ val keystoreFile = System.getenv("PACER_KEYSTORE_FILE")
 
 android {
     namespace = "net.simoncor.pacer"
-    compileSdk = 37
+    compileSdk {
+        // Compose 1.13 needs the 37.1 platform.
+        version = release(37) { minorApiLevel = 1 }
+    }
     buildToolsVersion = "36.0.0"
 
     defaultConfig {

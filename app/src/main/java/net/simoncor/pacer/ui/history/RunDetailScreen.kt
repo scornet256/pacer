@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import net.simoncor.pacer.PacerApplication
@@ -54,6 +53,7 @@ import net.simoncor.pacer.domain.Splits
 import net.simoncor.pacer.domain.Steps
 import net.simoncor.pacer.domain.Units
 import net.simoncor.pacer.ui.LocalFormatter
+import net.simoncor.pacer.ui.common.currentLocale
 
 @Composable
 fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
@@ -104,7 +104,7 @@ private fun DetailBody(detail: RunDetail) {
     ) {
         Column {
             Text(
-                run.title().replaceFirstChar { it.titlecase(Locale.getDefault()) },
+                run.title().replaceFirstChar { it.titlecase(currentLocale()) },
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
