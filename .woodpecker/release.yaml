@@ -29,7 +29,7 @@ steps:
   # spdx sbom from the cyclonedx one; the binary is /syft
   - name: "sbom"
     # renovate: datasource=docker depName=docker.io/anchore/syft
-    image: "cr.simoncor.net/dockerhub/anchore/syft:v1.57.2-debug"
+    image: "cr.simoncor.net/dockerhub/anchore/syft:v1.58.0-debug"
     # the debug image has busybox at /busybox, no /bin/sh
     entrypoint: ["/busybox/sh", "-c", "echo $CI_SCRIPT | base64 -d | /busybox/sh -e"]
     depends_on:
