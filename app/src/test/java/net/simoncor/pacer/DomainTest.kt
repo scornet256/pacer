@@ -119,8 +119,23 @@ class DomainTest {
     @Test
     fun withoutABarometerTheHeightIsGps() {
         val fusion = AltitudeFusion()
+        // The first readings only fill the window.
+        assertNull(fusion.next(-4.0, null))
+        assertNull(fusion.next(-4.0, null))
         assertEquals(-4.0, fusion.next(-4.0, null)!!, 1e-9)
         assertNull(fusion.next(null, null))
+    }
+
+    @Test
+    fun startUpOutliersAreDropped() {
+        // The first heights of the 18 Dec run: about 40 m low, then settling towards the real -5 m.
+        val fusion = AltitudeFusion()
+        val kept = listOf(-47.4, -45.0, -18.6, -15.1, -5.0, -5.0, -5.0, -4.0, -6.0, -2.0)
+            .mapNotNull { fusion.next(it, null) }
+        assertEquals(listOf(-5.0, -4.0, -6.0, -2.0), kept)
+        // Once settled, a single wild reading is skipped too.
+        assertNull(fusion.next(-40.0, null))
+        assertEquals(-5.0, fusion.next(-5.0, null)!!, 1e-9)
     }
 
     @Test
@@ -132,7 +147,7 @@ class DomainTest {
         var last = 0.0
         repeat(300) { i ->
             val noise = if (i % 2 == 0) 3.0 else -3.0
-            last = fusion.next(-4.0 + noise, base)!!
+            fusion.next(-4.0 + noise, base)?.let { last = it }
         }
         assertEquals(-4.0, last, 0.5)
         // Climbing 10 m shows at once, before GPS catches up.
