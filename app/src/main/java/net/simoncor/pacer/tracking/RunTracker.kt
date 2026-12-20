@@ -239,8 +239,9 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
             "segment",
             mapOf("type" to type.name, "auto" to auto, "from" to current.type.name, "at" to start, "requested" to at),
         )
-        if (start == current.startTime) {
-            segments[segments.lastIndex] = OpenSegment(type, start, auto)
+        // A change in the first seconds (e.g. the warm-up walk) replaces the opening segment instead of leaving a stub.
+        if (start == current.startTime || (segments.size == 1 && start - current.startTime < START_GRACE_MS)) {
+            segments[segments.lastIndex] = OpenSegment(type, current.startTime, auto)
             return
         }
         segments += OpenSegment(type, start, auto)
@@ -300,6 +301,7 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
 
     companion object {
         const val MAX_ACCURACY_M = 25f
+        const val START_GRACE_MS = 10_000L
         const val MAX_SPEED_MPS = 12.0
         const val BREAK_CADENCE = 130f
         const val RUN_CADENCE = 140f

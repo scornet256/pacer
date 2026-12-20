@@ -109,6 +109,18 @@ class TrackingTest {
     }
 
     @Test
+    fun aWarmUpWalkReplacesTheOpeningRun() {
+        val t0 = 1_000_000L
+        val tracker = RunTracker(startTime = t0)
+        val at = feed(tracker, t0, List(60) { 1.3 }, LatLon(52.3, 4.65))
+        feed(tracker, t0 + 60_000, List(60) { 3.0 }, at)
+        val run = tracker.finish(t0 + 120_000, null)
+        // No stub run of under a second before the walk.
+        assertEquals(run.segments.toString(), listOf(SegmentType.WALK, SegmentType.RUN), run.segments.map { it.type })
+        assertEquals(t0, run.segments[0].startTime)
+    }
+
+    @Test
     fun standingStillAddsNoDistance() {
         val t0 = 0L
         val tracker = RunTracker(startTime = t0)
