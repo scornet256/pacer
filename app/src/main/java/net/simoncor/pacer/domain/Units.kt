@@ -26,6 +26,10 @@ data class Formatter(
     fun stepLength(meters: Double): String =
         if (units == Units.METRIC) "%.2f m".format(meters) else "%.1f ft".format(meters / 0.3048)
 
+    /** Heights: whole metres, or feet in imperial. */
+    fun height(meters: Double): String =
+        if (units == Units.METRIC) "%.0f m".format(meters) else "%.0f ft".format(meters / 0.3048)
+
     /** Pace (min per km/mi) or speed (km/h, mph), depending on [speedDisplay]. */
     fun pace(meters: Double, millis: Long): String {
         if (meters < 1 || millis <= 0) return "–"

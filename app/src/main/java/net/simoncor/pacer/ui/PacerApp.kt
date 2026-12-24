@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -57,6 +58,9 @@ fun PacerApp() {
     var tab by rememberSaveable { mutableStateOf(Tab.RUN) }
     var openRunId by rememberSaveable { mutableStateOf<Long?>(null) }
 
+    // Keeps each tab's scroll position and choices while another tab or a run is open.
+    val tabStates = rememberSaveableStateHolder()
+
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         val runId = openRunId
         if (runId != null) {
@@ -70,11 +74,13 @@ fun PacerApp() {
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "tab",
             ) { current ->
-                when (current) {
-                    Tab.RUN -> RunScreen(onOpenRun = { openRunId = it })
-                    Tab.HISTORY -> HistoryScreen(onOpenRun = { openRunId = it })
-                    Tab.COACH -> CoachScreen()
-                    Tab.SETTINGS -> SettingsScreen()
+                tabStates.SaveableStateProvider(current.name) {
+                    when (current) {
+                        Tab.RUN -> RunScreen(onOpenRun = { openRunId = it })
+                        Tab.HISTORY -> HistoryScreen(onOpenRun = { openRunId = it })
+                        Tab.COACH -> CoachScreen()
+                        Tab.SETTINGS -> SettingsScreen()
+                    }
                 }
             }
             FloatingTabBar(

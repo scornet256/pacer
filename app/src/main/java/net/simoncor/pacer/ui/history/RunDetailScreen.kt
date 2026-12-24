@@ -30,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,27 +38,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
-import net.simoncor.pacer.data.RunDetail
 import net.simoncor.pacer.domain.Formatter
-import net.simoncor.pacer.domain.RunSeries
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Split
-import net.simoncor.pacer.domain.Splits
-import net.simoncor.pacer.domain.Steps
-import net.simoncor.pacer.domain.Units
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.common.currentLocale
 
 @Composable
 fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext as PacerApplication
-    val detail by produceState<RunDetail?>(null, runId) {
-        value = app.runs.detail(app.runs.run(runId).filterNotNull().first())
+    val unitM = LocalFormatter.current.unitMeters
+    val detail by produceState<RunDetails?>(null, runId, unitM) {
+        val run = app.runs.detail(runId) ?: return@produceState
+        value = withContext(Dispatchers.Default) { RunDetails.of(run, unitM) }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -75,7 +71,7 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
                     .height(380.dp)
                     .background(MaterialTheme.colorScheme.surfaceContainer),
             ) {
-                if (d != null) RouteMap(d.points, d.segments, Modifier.fillMaxSize())
+                if (d != null) RouteMap(d.route, Modifier.fillMaxSize())
                 // Part of the map header, so it scrolls away instead of covering the stats.
                 FilledTonalIconButton(
                     onClick = onBack,
@@ -92,7 +88,7 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
 }
 
 @Composable
-private fun DetailBody(detail: RunDetail) {
+private fun DetailBody(detail: RunDetails) {
     val format = LocalFormatter.current
     val run = detail.run
 
@@ -117,7 +113,7 @@ private fun DetailBody(detail: RunDetail) {
             )
         }
 
-        val steps = remember(detail) { Steps.total(detail.points) }
+        val steps = detail.steps
         StatGrid(
             listOf(
                 Stat(stringResource(R.string.stat_distance), format.distance(run.totalDistanceM), Accent.TERTIARY),
@@ -175,8 +171,8 @@ private fun DetailBody(detail: RunDetail) {
             }
         }
 
-        val unitM = if (format.units == Units.METRIC) 1000.0 else 1609.344
-        val splits = Splits.of(detail.points, detail.segments, unitM)
+        val unitM = detail.unitM
+        val splits = detail.splits
         if (splits.isNotEmpty()) {
             Section(stringResource(R.string.section_splits)) {
                 val fastest = splits.minOf { it.durationMs * unitM / it.distanceM }
@@ -188,22 +184,16 @@ private fun DetailBody(detail: RunDetail) {
 }
 
 @Composable
-private fun Charts(detail: RunDetail, format: Formatter) {
+private fun Charts(detail: RunDetails, format: Formatter) {
     val run = detail.run
-    val unitM = if (format.units == Units.METRIC) 1000.0 else 1609.344
-    val breaks = detail.segments.filter { it.type != SegmentType.RUN }.map { it.startTime..it.endTime }
-    val points = detail.points
-    val pace = remember(detail, unitM) { RunSeries.downsample(RunSeries.pace(points, detail.segments, unitM)) }
-    val speed = remember(detail, unitM) { RunSeries.downsample(RunSeries.speed(points, unitM)) }
-    val cadence = remember(detail) { RunSeries.downsample(RunSeries.cadence(points)) }
-    val altitude = remember(detail) { RunSeries.downsample(RunSeries.altitude(points)) }
-    val altitudeValues = altitude.mapNotNull { it.value }
+    val breaks = detail.breaks
+    val altitudeRange = detail.altitudeRangeM
 
     Section(stringResource(R.string.section_graphs)) {
         if (format.speedDisplay == SpeedDisplay.PACE) {
             MetricChart(
                 title = stringResource(R.string.graph_pace),
-                samples = pace,
+                samples = detail.pace,
                 breaks = breaks,
                 start = run.startTime,
                 end = run.endTime,
@@ -215,7 +205,7 @@ private fun Charts(detail: RunDetail, format: Formatter) {
         } else {
             MetricChart(
                 title = stringResource(R.string.graph_speed),
-                samples = speed,
+                samples = detail.speed,
                 breaks = breaks,
                 start = run.startTime,
                 end = run.endTime,
@@ -224,30 +214,29 @@ private fun Charts(detail: RunDetail, format: Formatter) {
                 summary = format.pace(run.runDistanceM, run.movingTimeMs),
             )
         }
-        if (cadence.any { it.value != null }) {
-            val running = points.filter { p -> breaks.none { p.time in it } }.mapNotNull { it.cadenceSpm }
+        if (detail.cadence.isNotEmpty()) {
             MetricChart(
                 title = stringResource(R.string.graph_cadence),
-                samples = cadence,
+                samples = detail.cadence,
                 breaks = breaks,
                 start = run.startTime,
                 end = run.endTime,
                 color = MaterialTheme.colorScheme.tertiary,
                 label = { "%.0f".format(it) },
-                summary = if (running.isEmpty()) "" else "%.0f spm".format(running.average()),
+                summary = detail.runningCadence?.let { "%.0f spm".format(it) }.orEmpty(),
             )
         }
         // Flat runs (a few metres of GPS/baro noise) get no elevation graph.
-        if (altitudeValues.size > 1 && altitudeValues.max() - altitudeValues.min() >= 3.0) {
+        if (altitudeRange >= 3.0) {
             MetricChart(
                 title = stringResource(R.string.graph_elevation),
-                samples = altitude,
+                samples = detail.altitude,
                 breaks = breaks,
                 start = run.startTime,
                 end = run.endTime,
                 color = MaterialTheme.colorScheme.secondary,
-                label = { "%.0f m".format(it) },
-                summary = "%.0f m".format(altitudeValues.max() - altitudeValues.min()),
+                label = { format.height(it) },
+                summary = format.height(altitudeRange),
                 minSpan = ELEVATION_MIN_SPAN_M,
             )
             if (!run.barometer) {

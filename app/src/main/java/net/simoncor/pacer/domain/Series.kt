@@ -10,55 +10,60 @@ object RunSeries {
      */
     fun pace(points: List<TrackPoint>, segments: List<Segment>, unitM: Double, windowMs: Long = 20_000): List<Sample> {
         val running = segments.filter { it.type == SegmentType.RUN }.map { it.index }.toSet()
-        return smoothed(points, windowMs) { it.speedMps.toDouble() }.mapIndexed { i, s ->
-            val speed = s.value
-            if (points[i].segmentIndex !in running || speed == null || speed < 0.5) {
-                Sample(s.time, null)
-            } else {
-                Sample(s.time, unitM / speed)
-            }
+        return smoothed(points, windowMs, { it.speedMps.toDouble() }) { point, speed ->
+            if (point.segmentIndex !in running || speed < 0.5) null else unitM / speed
         }
     }
 
     fun speed(points: List<TrackPoint>, unitM: Double, windowMs: Long = 20_000): List<Sample> =
-        smoothed(points, windowMs) { it.speedMps.toDouble() }.map { s ->
-            Sample(s.time, s.value?.let { it * 3600 / unitM })
-        }
+        smoothed(points, windowMs, { it.speedMps.toDouble() }) { _, speed -> speed * 3600 / unitM }
 
     fun cadence(points: List<TrackPoint>, windowMs: Long = 10_000): List<Sample> =
-        smoothed(points, windowMs) { it.cadenceSpm?.toDouble() }
+        smoothed(points, windowMs, { it.cadenceSpm?.toDouble() })
 
     fun altitude(points: List<TrackPoint>, windowMs: Long = 30_000): List<Sample> =
-        smoothed(points, windowMs) { it.altitudeM }
+        smoothed(points, windowMs, { it.altitudeM })
 
-    /** Moving average over a time window, within one segment only so breaks don't blur in. */
-    private fun smoothed(points: List<TrackPoint>, windowMs: Long, value: (TrackPoint) -> Double?): List<Sample> {
-        val out = ArrayList<Sample>(points.size)
+    /**
+     * Moving average over a time window, within one segment only so breaks don't blur in. Points without a value are
+     * left out. Where nothing was recorded, a null sample marks the gap: standing still keeps no points, so its whole
+     * segment can be missing, and GPS can drop out.
+     */
+    private fun smoothed(
+        points: List<TrackPoint>,
+        windowMs: Long,
+        value: (TrackPoint) -> Double?,
+        convert: (TrackPoint, Double) -> Double? = { _, average -> average },
+    ): List<Sample> {
+        val known = points.mapNotNull { p -> value(p)?.let { p to it } }
+        val out = ArrayList<Sample>(known.size)
         var from = 0
         var sum = 0.0
-        var count = 0
-        for (i in points.indices) {
-            val p = points[i]
-            value(p)?.let {
-                sum += it
-                count++
-            }
-            while (from < i && (p.time - points[from].time > windowMs || points[from].segmentIndex != p.segmentIndex)) {
-                value(points[from])?.let {
-                    sum -= it
-                    count--
-                }
+        known.forEachIndexed { i, (p, v) ->
+            sum += v
+            while (p.time - known[from].first.time > windowMs || known[from].first.segmentIndex != p.segmentIndex) {
+                sum -= known[from].second
                 from++
             }
-            out += Sample(p.time, if (count > 0 && value(p) != null) sum / count else null)
+            val before = known.getOrNull(i - 1)?.first
+            if (before != null && (p.time - before.time > GAP_MS || p.segmentIndex - before.segmentIndex > 1)) {
+                out += Sample((before.time + p.time) / 2, null)
+            }
+            out += Sample(p.time, convert(p, sum / (i - from + 1)))
         }
         return out
     }
 
-    /** At most [max] samples, keeping gaps, so a long run draws quickly. */
+    /** At most [max] samples, so a long run draws quickly; a gap anywhere in a step stays a gap. */
     fun downsample(samples: List<Sample>, max: Int = 400): List<Sample> {
         if (samples.size <= max) return samples
         val step = samples.size.toDouble() / max
-        return List(max) { samples[(it * step).toInt()] }
+        return List(max) { i ->
+            val part = samples.subList((i * step).toInt(), ((i + 1) * step).toInt().coerceAtMost(samples.size))
+            part.firstOrNull { it.value == null } ?: part.first()
+        }
     }
+
+    /** Longer than the pauses the GPS jitter filter leaves in a slow walk (up to about 15 s). */
+    private const val GAP_MS = 30_000L
 }

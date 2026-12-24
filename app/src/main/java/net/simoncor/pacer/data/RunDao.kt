@@ -12,9 +12,6 @@ interface RunDao {
     @Query("SELECT * FROM runs ORDER BY startTime DESC")
     fun observeRuns(): Flow<List<RunEntity>>
 
-    @Query("SELECT * FROM runs WHERE id = :id")
-    fun observeRun(id: Long): Flow<RunEntity?>
-
     @Query("SELECT * FROM track_points WHERE runId = :runId ORDER BY time")
     suspend fun points(runId: Long): List<TrackPointEntity>
 

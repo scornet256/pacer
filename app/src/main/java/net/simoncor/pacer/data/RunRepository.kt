@@ -16,8 +16,6 @@ class RunRepository(private val dao: RunDao) {
     val runs: Flow<List<RunEntity>> = dao.observeRuns()
     val demoCount: Flow<Int> = dao.observeDemoCount()
 
-    fun run(id: Long): Flow<RunEntity?> = dao.observeRun(id)
-
     suspend fun detail(run: RunEntity): RunDetail = RunDetail(
         run = run,
         points = dao.points(run.id).map {

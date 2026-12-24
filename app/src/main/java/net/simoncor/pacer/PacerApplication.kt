@@ -19,7 +19,6 @@ import net.simoncor.pacer.tracking.DebugTrace
 import net.simoncor.pacer.tracking.RunJournal
 import net.simoncor.pacer.update.Updater
 import org.json.JSONArray
-import org.maplibre.android.MapLibre
 
 class PacerApplication : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -28,7 +27,6 @@ class PacerApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        MapLibre.getInstance(this)
         Updater.cleanup(this)
         appScope.launch { if (settings.claimDemoSeed()) addDemoRuns() }
         // Runs from a process that was killed mid-run; the service never outlives its process. Listed here, before a

@@ -104,8 +104,10 @@ internal fun IdleRun() {
     val context = LocalContext.current
     val app = context.applicationContext as PacerApplication
     val scope = rememberCoroutineScope()
-    val schedules by app.settings.schedules.collectAsStateWithLifecycle(emptyList())
-    val selected by app.settings.selectedSchedule.collectAsStateWithLifecycle(null)
+    // Null until they are read: then nothing shows, not a free run.
+    val plans = app.settings.plans.collectAsStateWithLifecycle(null).value ?: return
+    val schedules = plans.schedules
+    val selected = plans.selected
     var editing by remember { mutableStateOf<Schedule?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -199,7 +201,7 @@ internal fun IdleRun() {
 
     if (choosing) {
         ModalBottomSheet(onDismissRequest = { choosing = false }) {
-            Column(Modifier.padding(bottom = 16.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
                 Text(
                     stringResource(R.string.schedule_title),
                     style = MaterialTheme.typography.titleLarge,

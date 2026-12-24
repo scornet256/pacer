@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -72,8 +73,6 @@ import net.simoncor.pacer.ui.common.currentLocale
 // Built per call so a locale change while the app runs is picked up.
 private fun dayFormat() = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.getDefault())
 
-private fun monthFormat() = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
-
 fun RunEntity.title(): String =
     name ?: dayFormat().format(Instant.ofEpochMilli(startTime).atZone(ZoneId.systemDefault()))
 
@@ -81,7 +80,8 @@ fun RunEntity.title(): String =
 @Composable
 fun HistoryScreen(onOpenRun: (Long) -> Unit) {
     val app = LocalContext.current.applicationContext as PacerApplication
-    val runs by app.runs.runs.collectAsStateWithLifecycle(emptyList())
+    // Null until the database answers: then nothing shows, not "No runs yet".
+    val runs = app.runs.runs.collectAsStateWithLifecycle(null).value ?: return
     val format = LocalFormatter.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -104,8 +104,10 @@ fun HistoryScreen(onOpenRun: (Long) -> Unit) {
         return
     }
 
-    val byMonth = runs.groupBy {
-        monthFormat().format(Instant.ofEpochMilli(it.startTime).atZone(ZoneId.systemDefault()))
+    val locale = currentLocale()
+    val byMonth = remember(runs, locale) {
+        val month = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
+        runs.groupBy { month.format(Instant.ofEpochMilli(it.startTime).atZone(ZoneId.systemDefault())) }
     }
     Column(
         Modifier

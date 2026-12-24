@@ -1,11 +1,13 @@
 package net.simoncor.pacer.settings
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -30,6 +32,9 @@ data class Settings(
     val healthConnect: Boolean = false,
     val debugLog: Boolean = false,
 )
+
+/** [selected] is null for a free run. */
+data class Plans(val schedules: List<Schedule>, val selected: Schedule?)
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -61,45 +66,33 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
-    /** Your schedules; the starters until you change something. */
-    val schedules: Flow<List<Schedule>> = context.dataStore.data.map { p ->
-        p[schedulesKey]?.let { runCatching { PacerJson.decodeFromString<List<Schedule>>(it) }.getOrNull() }
-            ?: Schedule.starters
-    }
-
-    /** The schedule picked on the Run tab; null is a free run. */
-    val selectedSchedule: Flow<Schedule?> = context.dataStore.data.map { p ->
+    /** Your schedules (the starters until you change something) and the one picked on the Run tab. */
+    val plans: Flow<Plans> = context.dataStore.data.map { p ->
+        val list = p.schedules()
         val id = p[selectedKey] ?: Schedule.STARTER_DEFAULT
-        val list = p[schedulesKey]?.let { runCatching { PacerJson.decodeFromString<List<Schedule>>(it) }.getOrNull() }
+        Plans(list, list.firstOrNull { it.id == id })
+    }.distinctUntilChanged()
+
+    private fun Preferences.schedules(): List<Schedule> =
+        this[schedulesKey]?.let { runCatching { PacerJson.decodeFromString<List<Schedule>>(it) }.getOrNull() }
             ?: Schedule.starters
-        list.firstOrNull { it.id == id }
-    }
 
     suspend fun selectSchedule(id: String?) = context.dataStore.edit { it[selectedKey] = id ?: "" }
 
-    suspend fun saveSchedule(schedule: Schedule) {
-        val list = schedules.first()
-        val updated = if (list.any { it.id == schedule.id }) {
-            list.map { if (it.id == schedule.id) schedule else it }
+    suspend fun saveSchedule(schedule: Schedule) = context.dataStore.edit {
+        val list = it.schedules()
+        val updated = if (list.any { s -> s.id == schedule.id }) {
+            list.map { s -> if (s.id == schedule.id) schedule else s }
         } else {
             list + schedule
         }
-        context.dataStore.edit {
-            it[schedulesKey] = PacerJson.encodeToString(updated)
-            it[selectedKey] = schedule.id
-        }
+        it[schedulesKey] = PacerJson.encodeToString(updated)
+        it[selectedKey] = schedule.id
     }
 
-    suspend fun deleteSchedule(id: String) {
-        val updated = schedules.first().filterNot { it.id == id }
-        context.dataStore.edit {
-            it[schedulesKey] = PacerJson.encodeToString(updated)
-            if (it[selectedKey] == id ||
-                (it[selectedKey] == null && id == Schedule.STARTER_DEFAULT)
-            ) {
-                it[selectedKey] = ""
-            }
-        }
+    suspend fun deleteSchedule(id: String) = context.dataStore.edit {
+        it[schedulesKey] = PacerJson.encodeToString(it.schedules().filterNot { s -> s.id == id })
+        if ((it[selectedKey] ?: Schedule.STARTER_DEFAULT) == id) it[selectedKey] = ""
     }
 
     suspend fun setClock(value: ClockFormat) = context.dataStore.edit { it[clock] = value.name }

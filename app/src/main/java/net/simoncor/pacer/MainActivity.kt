@@ -3,6 +3,8 @@ package net.simoncor.pacer
 import android.graphics.Color
 import android.os.Bundle
 import android.text.format.DateFormat
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -10,11 +12,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.settings.ClockFormat
-import net.simoncor.pacer.settings.Settings
 import net.simoncor.pacer.settings.ThemeMode
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.PacerApp
@@ -25,8 +26,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as PacerApplication
+        var loaded = false
         setContent {
-            val settings by app.settings.settings.collectAsStateWithLifecycle(Settings())
+            // Nothing is drawn before the settings are read, so the app never opens in the wrong theme.
+            val settings = app.settings.settings.collectAsStateWithLifecycle(null).value ?: return@setContent
+            SideEffect { loaded = true }
             val dark = when (settings.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.DARK -> true
@@ -50,5 +54,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Until then Android's start screen stays up.
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (loaded) content.viewTreeObserver.removeOnPreDrawListener(this)
+                    return loaded
+                }
+            },
+        )
     }
 }

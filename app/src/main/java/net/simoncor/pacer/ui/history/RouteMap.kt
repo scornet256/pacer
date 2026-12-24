@@ -21,9 +21,11 @@ import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.TrackPoint
+import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -51,7 +53,11 @@ internal const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
 internal fun rememberMapView(): PacerMapView {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val mapView = remember { PacerMapView(context).apply { onCreate(null) } }
+    val mapView = remember {
+        // Loads the native library, so only once a map is needed; later calls do nothing.
+        MapLibre.getInstance(context)
+        PacerMapView(context).apply { onCreate(null) }
+    }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -75,25 +81,20 @@ internal fun rememberMapView(): PacerMapView {
 
 /** The route on an OpenStreetMap map: running solid, walking dashed, start and finish marked. */
 @Composable
-fun RouteMap(points: List<TrackPoint>, segments: List<Segment>, modifier: Modifier = Modifier) {
+fun RouteMap(route: Route, modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val runColor = MaterialTheme.colorScheme.primary.toArgb()
     val walkColor = WalkColor.toArgb()
     val padding = with(LocalDensity.current) { 48f * density }.toInt()
     val mapView = rememberMapView()
 
-    LaunchedEffect(mapView, points, dark, runColor, walkColor) {
+    LaunchedEffect(mapView, route, dark, runColor, walkColor) {
         mapView.getMapAsync { map ->
             map.uiSettings.isRotateGesturesEnabled = false
             map.uiSettings.isTiltGesturesEnabled = false
             map.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else STYLE_LIGHT)) { style ->
-                addRoute(style, points, segments, runColor, walkColor)
-                if (points.size > 1) {
-                    val bounds = LatLngBounds.Builder()
-                        .includes(points.map { LatLng(it.position.lat, it.position.lon) })
-                        .build()
-                    map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding))
-                }
+                addRoute(style, route, runColor, walkColor)
+                route.bounds?.let { map.moveCamera(CameraUpdateFactory.newLatLngBounds(it, padding)) }
             }
         }
     }
@@ -104,25 +105,55 @@ fun RouteMap(points: List<TrackPoint>, segments: List<Segment>, modifier: Modifi
     }
 }
 
-private fun addRoute(style: Style, points: List<TrackPoint>, segments: List<Segment>, runColor: Int, walkColor: Int) {
-    if (points.isEmpty()) return
-    val typeOf = segments.associate { it.index to it.type }
-    // One line per segment; each starts at the previous segment's last point so the route stays connected.
-    val bySegment = points.groupBy { it.segmentIndex }.toSortedMap()
-    var previousEnd: TrackPoint? = null
-    val run = mutableListOf<Feature>()
-    val walk = mutableListOf<Feature>()
-    bySegment.forEach { (index, segmentPoints) ->
-        val line = listOfNotNull(previousEnd) + segmentPoints
-        previousEnd = segmentPoints.last()
-        if (line.size < 2) return@forEach
-        val feature = Feature.fromGeometry(
-            LineString.fromLngLats(line.map { Point.fromLngLat(it.position.lon, it.position.lat) }),
-        )
-        if (typeOf[index] == SegmentType.RUN) run += feature else walk += feature
+/** The route as map features, ready to draw. */
+class Route private constructor(
+    val run: FeatureCollection,
+    val walk: FeatureCollection,
+    val ends: FeatureCollection,
+    /** Null with fewer than two points: nothing to fit. */
+    val bounds: LatLngBounds?,
+) {
+    companion object {
+        fun of(points: List<TrackPoint>, segments: List<Segment>): Route {
+            val typeOf = segments.associate { it.index to it.type }
+            // One line per segment; each starts at the previous segment's last point so the route stays connected.
+            val bySegment = points.groupBy { it.segmentIndex }.toSortedMap()
+            var previousEnd: TrackPoint? = null
+            val run = mutableListOf<Feature>()
+            val walk = mutableListOf<Feature>()
+            bySegment.forEach { (index, segmentPoints) ->
+                val line = listOfNotNull(previousEnd) + segmentPoints
+                previousEnd = segmentPoints.last()
+                if (line.size < 2) return@forEach
+                val feature = Feature.fromGeometry(
+                    LineString.fromLngLats(line.map { Point.fromLngLat(it.position.lon, it.position.lat) }),
+                )
+                if (typeOf[index] == SegmentType.RUN) run += feature else walk += feature
+            }
+            val ends = if (points.isEmpty()) {
+                emptyList()
+            } else {
+                listOf(end(points.first().position, "start"), end(points.last().position, "finish"))
+            }
+            return Route(
+                run = FeatureCollection.fromFeatures(run),
+                walk = FeatureCollection.fromFeatures(walk),
+                ends = FeatureCollection.fromFeatures(ends),
+                bounds = points.takeIf { it.size > 1 }?.let { all ->
+                    LatLngBounds.Builder().includes(all.map { LatLng(it.position.lat, it.position.lon) }).build()
+                },
+            )
+        }
+
+        private fun end(at: LatLon, name: String): Feature =
+            Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)).apply { addStringProperty("end", name) }
     }
-    style.addSource(GeoJsonSource("route-run", FeatureCollection.fromFeatures(run)))
-    style.addSource(GeoJsonSource("route-walk", FeatureCollection.fromFeatures(walk)))
+}
+
+private fun addRoute(style: Style, route: Route, runColor: Int, walkColor: Int) {
+    style.addSource(GeoJsonSource("route-run", route.run))
+    style.addSource(GeoJsonSource("route-walk", route.walk))
+    style.addSource(GeoJsonSource("route-ends", route.ends))
     style.addLayer(
         LineLayer("route-walk", "route-walk").withProperties(
             PropertyFactory.lineColor(walkColor),
@@ -137,19 +168,6 @@ private fun addRoute(style: Style, points: List<TrackPoint>, segments: List<Segm
             PropertyFactory.lineWidth(5f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-        ),
-    )
-    val start = points.first().position
-    val finish = points.last().position
-    style.addSource(
-        GeoJsonSource(
-            "route-ends",
-            FeatureCollection.fromFeatures(
-                listOf(
-                    endFeature(start.lon, start.lat, "start"),
-                    endFeature(finish.lon, finish.lat, "finish"),
-                ),
-            ),
         ),
     )
     style.addLayer(
@@ -170,6 +188,3 @@ private fun addRoute(style: Style, points: List<TrackPoint>, segments: List<Segm
         ),
     )
 }
-
-private fun endFeature(lon: Double, lat: Double, end: String): Feature =
-    Feature.fromGeometry(Point.fromLngLat(lon, lat)).apply { addStringProperty("end", end) }
