@@ -24,8 +24,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.android.gms.common.moduleinstall.InstallStatusListener
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -46,15 +53,49 @@ import net.simoncor.pacer.ui.common.currentLocale
 import net.simoncor.pacer.ui.mayUseLocalNetwork
 import net.simoncor.pacer.ui.rememberLocalNetwork
 
-/** Google's scanner: it shows its own screen, so Pacer itself never needs the camera. */
+/**
+ * Google's scanner: it shows its own screen, so Pacer itself never needs the camera. It is a separate download, which only
+ * the Play Store gets along with an app, so the first time it may have to be fetched here.
+ */
 private fun scanCode(context: Context, app: PacerApplication) {
     val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-    GmsBarcodeScanning.getClient(context, options).startScan()
-        .addOnSuccessListener { ServerLinking.open(app, it.rawValue.orEmpty()) }
-        .addOnFailureListener {
-            Log.w("Pacer", "The code scanner failed", it)
-            Toast.makeText(context, R.string.server_no_scanner, Toast.LENGTH_LONG).show()
+    val scanner = GmsBarcodeScanning.getClient(context, options)
+    val modules = ModuleInstall.getClient(context)
+
+    fun failed(error: Exception) {
+        Log.w("Pacer", "The code scanner failed", error)
+        Toast.makeText(context, R.string.server_no_scanner, Toast.LENGTH_LONG).show()
+    }
+
+    fun start() {
+        // Who went on to something else while it was fetched does not get a camera in front of it.
+        if ((context as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false) return
+        scanner.startScan()
+            .addOnSuccessListener { ServerLinking.open(app, it.rawValue.orEmpty()) }
+            .addOnFailureListener(::failed)
+    }
+
+    val listener = object : InstallStatusListener {
+        override fun onInstallStatusUpdated(update: ModuleInstallStatusUpdate) {
+            when (update.installState) {
+                InstallState.STATE_COMPLETED -> start()
+                InstallState.STATE_FAILED, InstallState.STATE_CANCELED ->
+                    failed(IOException("fetching it ended with error ${update.errorCode}"))
+                else -> return
+            }
+            modules.unregisterListener(this)
         }
+    }
+    modules.installModules(ModuleInstallRequest.newBuilder().addApi(scanner).setListener(listener).build())
+        .addOnSuccessListener {
+            if (it.areModulesAlreadyInstalled()) {
+                modules.unregisterListener(listener)
+                start()
+            } else {
+                Toast.makeText(context, R.string.server_getting_scanner, Toast.LENGTH_LONG).show()
+            }
+        }
+        .addOnFailureListener(::failed)
 }
 
 /** The Pacer server: pair with it, or see how the sync is doing. */

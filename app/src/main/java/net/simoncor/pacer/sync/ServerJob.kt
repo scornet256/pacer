@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.database.SQLException
 import android.util.Log
 import java.io.IOException
 import kotlinx.coroutines.Job
@@ -27,6 +28,10 @@ class ServerJob : JobService() {
                 Log.w(TAG, "Sync stopped", e)
                 false
             } catch (e: IOException) {
+                Log.w(TAG, "Sync failed, trying again later", e)
+                true
+            } catch (e: SQLException) {
+                // Such as a full phone.
                 Log.w(TAG, "Sync failed, trying again later", e)
                 true
             }

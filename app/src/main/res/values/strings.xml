@@ -217,7 +217,8 @@
     <string name="server_expired">That code has expired. Get a new one on the website.</string>
     <string name="server_unreachable">The server cannot be reached</string>
     <string name="server_failed">The server did not accept that</string>
-    <string name="server_no_scanner">The code scanner could not start. Try again in a minute.</string>
+    <string name="server_no_scanner">The code scanner could not start. Scan the code with the camera app instead, or try again in a minute.</string>
+    <string name="server_getting_scanner">Getting Google\'s code scanner, it opens in a moment…</string>
     <string name="server_sync_failed">Sync failed</string>
     <string name="server_up_to_date">The server has all your runs</string>
     <plurals name="server_sent">
