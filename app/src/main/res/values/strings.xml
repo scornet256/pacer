@@ -76,6 +76,8 @@
     <string name="check_battery">Battery use</string>
     <string name="health_connect">Share with Health Connect</string>
     <string name="health_connect_hint">Finished runs go to Health Connect, so Google Fit and other apps see them. Pacer only writes, it never reads.</string>
+    <string name="health_connect_denied">Sharing needs all three: exercise, route and distance.</string>
+    <string name="health_connect_revoked">Pacer no longer has access to Health Connect. New runs wait here; turn sharing on again to send them.</string>
     <string name="health_connect_missing">Health Connect is not available on this phone</string>
     <string name="health_privacy_title">Pacer and Health Connect</string>
     <string name="health_privacy_body">When sharing is on, Pacer writes each finished run to Health Connect: a running session with its time, route, run and walk segments, and the distance. Pacer does not read any health data. Your runs stay on your phone; nothing is sent to a server. Turn sharing off in Pacer\'s settings or revoke access in Health Connect at any time.</string>

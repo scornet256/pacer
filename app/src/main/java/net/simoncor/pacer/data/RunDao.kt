@@ -36,6 +36,15 @@ interface RunDao {
     @Query("UPDATE runs SET syncState = :state, updatedAt = :now WHERE uuid = :uuid")
     suspend fun setSyncState(uuid: String, state: String, now: Long)
 
+    @Query("SELECT id FROM runs WHERE healthPending = 1 ORDER BY startTime")
+    suspend fun healthPending(): List<Long>
+
+    @Query("UPDATE runs SET healthPending = 0 WHERE id = :id")
+    suspend fun setHealthWritten(id: Long)
+
+    @Query("UPDATE runs SET healthPending = 0")
+    suspend fun clearHealthPending()
+
     @Query("SELECT COUNT(*) FROM runs WHERE isDemo = 1")
     fun observeDemoCount(): Flow<Int>
 

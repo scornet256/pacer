@@ -68,6 +68,18 @@ class RunDatabaseTest {
         db.close()
     }
 
+    @Test
+    fun runsWaitForHealthConnectUntilTheyAreWritten() = runBlocking {
+        val db = open("new.db")
+        val runs = RunRepository(db.runDao())
+        val shared = runs.save(run().copy(id = "a"), toHealth = true)
+        runs.save(run().copy(id = "b"))
+        assertEquals(listOf(shared), runs.healthPending())
+        runs.setHealthWritten(shared)
+        assertEquals(emptyList<Long>(), runs.healthPending())
+        db.close()
+    }
+
     /** Builds each old version from its exported schema, with a run in it, and lets Room open it as the newest. */
     @Test
     fun oldDatabasesOpenWithTheirRuns() {

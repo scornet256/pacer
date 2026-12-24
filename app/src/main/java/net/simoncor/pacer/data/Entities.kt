@@ -32,6 +32,8 @@ data class RunEntity(
     val plan: String? = null,
     /** Elevation from the barometer; false is GPS only. Added in database version 4. */
     @ColumnInfo(defaultValue = "0") val barometer: Boolean = false,
+    /** Recorded with sharing on, and not in Health Connect yet. Added in database version 5. */
+    @ColumnInfo(defaultValue = "0") val healthPending: Boolean = false,
 ) {
     val totalDistanceM: Double get() = runDistanceM + walkDistanceM
     val durationMs: Long get() = endTime - startTime

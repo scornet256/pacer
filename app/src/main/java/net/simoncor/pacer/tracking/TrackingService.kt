@@ -54,7 +54,6 @@ import net.simoncor.pacer.domain.RunClock
 import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.domain.ScheduleClock
 import net.simoncor.pacer.domain.SegmentType
-import net.simoncor.pacer.health.HealthConnect
 import net.simoncor.pacer.settings.Settings
 import net.simoncor.pacer.sync.PacerJson
 
@@ -399,7 +398,7 @@ class TrackingService : Service() {
             // The journal goes only after the run is in the database, so a failure in between loses nothing.
             if (last != null) file.append(last)
             val id = try {
-                app.runs.save(recorded)
+                app.runs.save(recorded, toHealth = settings.healthConnect)
             } catch (e: SQLException) {
                 Log.e(TAG, "Saving the run failed; it stays in the journal", e)
                 Tracking.finished(Finished.Failed)
@@ -407,11 +406,7 @@ class TrackingService : Service() {
             }
             file?.delete()
             Tracking.finished(Finished.Saved(id))
-            if (settings.healthConnect) {
-                runCatching { HealthConnect.write(this@TrackingService, recorded) }
-                    .onSuccess { Log.i(TAG, "run ${recorded.id} written to Health Connect") }
-                    .onFailure { Log.w(TAG, "Health Connect write failed", it) }
-            }
+            app.shareRuns()
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

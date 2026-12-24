@@ -36,49 +36,52 @@ class RunRepository(private val dao: RunDao) {
         },
     )
 
-    suspend fun save(run: RecordedRun, now: Long = System.currentTimeMillis()): Long = dao.insertFull(
-        run = RunEntity(
-            uuid = run.id,
-            startTime = run.startTime,
-            endTime = run.endTime,
-            runDistanceM = run.runDistanceM,
-            walkDistanceM = run.walkDistanceM,
-            movingTimeMs = run.movingTimeMs,
-            breakTimeMs = run.breakTimeMs,
-            breakCount = run.breakCount,
-            isDemo = run.isDemo,
-            createdAt = now,
-            updatedAt = now,
-            syncState = if (run.isDemo) SyncState.LOCAL.name else SyncState.PENDING.name,
-            schedule = run.schedule,
-            plan = run.plan?.let { PacerJson.encodeToString(it) },
-            barometer = run.barometer,
-        ),
-        points = run.points.map {
-            TrackPointEntity(
-                runId = 0,
-                time = it.time,
-                lat = it.position.lat,
-                lon = it.position.lon,
-                accuracyM = it.accuracyM,
-                speedMps = it.speedMps,
-                segmentIndex = it.segmentIndex,
-                altitudeM = it.altitudeM,
-                cadenceSpm = it.cadenceSpm,
-            )
-        },
-        segments = run.segments.map {
-            SegmentEntity(
-                runId = 0,
-                segmentIndex = it.index,
-                type = it.type.name,
-                startTime = it.startTime,
-                endTime = it.endTime,
-                distanceM = it.distanceM,
-                auto = it.auto,
-            )
-        },
-    )
+    /** [toHealth]: the run still has to go to Health Connect, see [net.simoncor.pacer.health.HealthConnect.share]. */
+    suspend fun save(run: RecordedRun, now: Long = System.currentTimeMillis(), toHealth: Boolean = false): Long =
+        dao.insertFull(
+            run = RunEntity(
+                uuid = run.id,
+                startTime = run.startTime,
+                endTime = run.endTime,
+                runDistanceM = run.runDistanceM,
+                walkDistanceM = run.walkDistanceM,
+                movingTimeMs = run.movingTimeMs,
+                breakTimeMs = run.breakTimeMs,
+                breakCount = run.breakCount,
+                isDemo = run.isDemo,
+                createdAt = now,
+                updatedAt = now,
+                syncState = if (run.isDemo) SyncState.LOCAL.name else SyncState.PENDING.name,
+                schedule = run.schedule,
+                plan = run.plan?.let { PacerJson.encodeToString(it) },
+                barometer = run.barometer,
+                healthPending = toHealth,
+            ),
+            points = run.points.map {
+                TrackPointEntity(
+                    runId = 0,
+                    time = it.time,
+                    lat = it.position.lat,
+                    lon = it.position.lon,
+                    accuracyM = it.accuracyM,
+                    speedMps = it.speedMps,
+                    segmentIndex = it.segmentIndex,
+                    altitudeM = it.altitudeM,
+                    cadenceSpm = it.cadenceSpm,
+                )
+            },
+            segments = run.segments.map {
+                SegmentEntity(
+                    runId = 0,
+                    segmentIndex = it.index,
+                    type = it.type.name,
+                    startTime = it.startTime,
+                    endTime = it.endTime,
+                    distanceM = it.distanceM,
+                    auto = it.auto,
+                )
+            },
+        )
 
     suspend fun deleteDemoRuns() = dao.deleteDemoRuns()
 
@@ -91,6 +94,13 @@ class RunRepository(private val dao: RunDao) {
 
     /** The ids of all runs on the phone, to skip duplicates on import. */
     suspend fun uuids(): Set<String> = dao.uuids().toSet()
+
+    suspend fun healthPending(): List<Long> = dao.healthPending()
+
+    suspend fun setHealthWritten(id: Long) = dao.setHealthWritten(id)
+
+    /** Sharing was turned off: runs still waiting stay on the phone. */
+    suspend fun clearHealthPending() = dao.clearHealthPending()
 
     /** Runs a server does not have yet. Nothing reads this until sync exists. */
     suspend fun pendingSync(): List<RunEntity> = dao.pendingSync()

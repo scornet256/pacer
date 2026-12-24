@@ -59,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -115,10 +116,24 @@ fun SettingsScreen() {
     // Number of debug logs on the phone; re-read on pull to refresh and after toggling.
     val debugLogs = remember(refreshes, settings.debugLog) { DebugTrace.list(DebugTrace.dir(context)).size }
 
+    // Access can be taken away in Health Connect itself; looked at again on every return to this screen.
+    var healthGranted by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(settings.healthConnect, refreshes) {
+        val check = scope.launch {
+            healthGranted = !settings.healthConnect || runCatching { HealthConnect.granted(context) }.getOrDefault(true)
+        }
+        onPauseOrDispose { check.cancel() }
+    }
     val healthPermissions = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract(),
     ) { granted ->
-        scope.launch { app.settings.setHealthConnect(granted.containsAll(HealthConnect.permissions)) }
+        val all = granted.containsAll(HealthConnect.permissions)
+        if (!all) Toast.makeText(context, R.string.health_connect_denied, Toast.LENGTH_LONG).show()
+        healthGranted = all
+        scope.launch {
+            app.settings.setHealthConnect(all)
+            if (all) app.shareRuns()
+        }
     }
 
     if (showStretches) StretchSheet(onDismiss = { showStretches = false })
@@ -269,10 +284,13 @@ fun SettingsScreen() {
                     }
                     Spacer(Modifier.width(16.dp))
                     Switch(
-                        checked = settings.healthConnect,
+                        checked = settings.healthConnect && healthGranted,
                         onCheckedChange = { on ->
                             when {
-                                !on -> scope.launch { app.settings.setHealthConnect(false) }
+                                !on -> scope.launch {
+                                    app.settings.setHealthConnect(false)
+                                    app.runs.clearHealthPending()
+                                }
                                 !HealthConnect.available(context) -> Toast.makeText(
                                     context,
                                     R.string.health_connect_missing,
@@ -281,6 +299,13 @@ fun SettingsScreen() {
                                 else -> healthPermissions.launch(HealthConnect.permissions)
                             }
                         },
+                    )
+                }
+                if (!healthGranted) {
+                    Text(
+                        stringResource(R.string.health_connect_revoked),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
                 Text(

@@ -1,6 +1,7 @@
 package net.simoncor.pacer.health
 
 import android.content.Context
+import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
@@ -13,7 +14,11 @@ import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Length
 import java.time.Instant
 import java.time.ZoneId
-import net.simoncor.pacer.domain.RecordedRun
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import net.simoncor.pacer.data.RunDetail
+import net.simoncor.pacer.data.RunRepository
 import net.simoncor.pacer.domain.SegmentType
 
 /**
@@ -21,6 +26,9 @@ import net.simoncor.pacer.domain.SegmentType
  * Only writes, never reads.
  */
 object HealthConnect {
+    private const val TAG = "Pacer"
+    private val lock = Mutex()
+
     val permissions = setOf(
         HealthPermission.getWritePermission(ExerciseSessionRecord::class),
         HealthPermission.getWritePermission(DistanceRecord::class),
@@ -35,9 +43,42 @@ object HealthConnect {
             context,
         ).permissionController.getGrantedPermissions().containsAll(permissions)
 
+    /**
+     * Writes the runs that are waiting, after a run and at every app start: without access, or when Health Connect
+     * refuses, they wait for the next time.
+     */
+    suspend fun share(context: Context, runs: RunRepository) = lock.withLock {
+        val waiting = runs.healthPending()
+        if (waiting.isEmpty()) return@withLock
+        try {
+            if (!granted(context)) {
+                Log.w(TAG, "No access to Health Connect, ${waiting.size} runs wait")
+                return@withLock
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Health Connect does not answer, ${waiting.size} runs wait", e)
+            return@withLock
+        }
+        waiting.forEach { id ->
+            val detail = runs.detail(id) ?: return@forEach
+            try {
+                write(context, detail)
+                runs.setHealthWritten(id)
+                Log.i(TAG, "run ${detail.run.uuid} written to Health Connect")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The client throws whatever the service gives it; one bad run must not hold up the others.
+                Log.w(TAG, "Health Connect write failed", e)
+            }
+        }
+    }
+
     /** Writes the run as a running session with its route and segments, plus its distance. Same run id, same record. */
-    suspend fun write(context: Context, run: RecordedRun) {
-        if (!granted(context)) return
+    private suspend fun write(context: Context, detail: RunDetail) {
+        val run = detail.run
         val zone = ZoneId.systemDefault()
         val start = Instant.ofEpochMilli(run.startTime)
         val end = Instant.ofEpochMilli(run.endTime)
@@ -45,11 +86,11 @@ object HealthConnect {
         val endOffset = zone.rules.getOffset(end)
         fun metadata(kind: String) = Metadata.activelyRecorded(
             device = Device(type = Device.TYPE_PHONE),
-            clientRecordId = "${run.id}-$kind",
+            clientRecordId = "${run.uuid}-$kind",
             clientRecordVersion = 1,
         )
 
-        val route = run.points.map {
+        val route = detail.points.map {
             ExerciseRoute.Location(
                 time = Instant.ofEpochMilli(it.time),
                 latitude = it.position.lat,
@@ -57,8 +98,8 @@ object HealthConnect {
                 horizontalAccuracy = Length.meters(it.accuracyM.toDouble()),
                 altitude = it.altitudeM?.let { a -> Length.meters(a) },
             )
-        }.filter { !it.time.isBefore(start) && !it.time.isAfter(end) }
-        val segments = run.segments.map {
+        }.filter { !it.time.isBefore(start) && it.time.isBefore(end) }
+        val segments = detail.segments.map {
             ExerciseSegment(
                 startTime = Instant.ofEpochMilli(it.startTime),
                 endTime = Instant.ofEpochMilli(it.endTime),
