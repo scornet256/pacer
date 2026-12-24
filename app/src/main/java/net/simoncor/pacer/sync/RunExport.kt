@@ -3,6 +3,10 @@ package net.simoncor.pacer.sync
 import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import net.simoncor.pacer.domain.SpeedDisplay
+import net.simoncor.pacer.domain.Units
+import net.simoncor.pacer.settings.ClockFormat
+import net.simoncor.pacer.settings.Settings
 
 /** The head of a full backup; the runs follow in the same object, see [RunExport]. */
 @Serializable
@@ -11,9 +15,27 @@ data class ExportHeader(
     val exportedAt: String,
     val deviceId: String,
     val appVersion: String,
+    val units: ExportUnits? = null,
 ) {
     companion object {
         const val SCHEMA = "pacer.export/v1"
+    }
+}
+
+/** How this phone writes numbers, so that a server that imports the file can do the same. */
+@Serializable
+data class ExportUnits(val imperial: Boolean, val speed: Boolean, val h12: Boolean) {
+    companion object {
+        /** [phone24h]: what the phone itself is set to, for when the app follows it. */
+        fun from(settings: Settings, phone24h: Boolean) = ExportUnits(
+            imperial = settings.units == Units.IMPERIAL,
+            speed = settings.speedDisplay == SpeedDisplay.SPEED,
+            h12 = when (settings.clock) {
+                ClockFormat.SYSTEM -> !phone24h
+                ClockFormat.H24 -> false
+                ClockFormat.H12 -> true
+            },
+        )
     }
 }
 

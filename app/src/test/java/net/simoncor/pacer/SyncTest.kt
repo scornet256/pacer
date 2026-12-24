@@ -15,7 +15,12 @@ import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
 import net.simoncor.pacer.domain.Schedule
+import net.simoncor.pacer.domain.SpeedDisplay
+import net.simoncor.pacer.domain.Units
+import net.simoncor.pacer.settings.ClockFormat
+import net.simoncor.pacer.settings.Settings
 import net.simoncor.pacer.sync.ExportHeader
+import net.simoncor.pacer.sync.ExportUnits
 import net.simoncor.pacer.sync.MetricsExport
 import net.simoncor.pacer.sync.PacerJson
 import net.simoncor.pacer.sync.RunDocument
@@ -158,10 +163,27 @@ class SyncTest {
         assertTrue("read ${readAtSave[0]} of ${json.size}", readAtSave[0] < json.size * 0.6)
     }
 
+    @Test
+    fun exportTellsHowNumbersAreWritten() {
+        val settings = Settings(units = Units.IMPERIAL, speedDisplay = SpeedDisplay.SPEED)
+        assertEquals(ExportUnits(imperial = true, speed = true, h12 = true), ExportUnits.from(settings, false))
+        assertEquals(false, ExportUnits.from(settings, phone24h = true).h12)
+        assertEquals(false, ExportUnits.from(settings.copy(clock = ClockFormat.H24), phone24h = false).h12)
+        val json = export(listOf(RunDocument.from(detail(DemoRuns(loop).defaults().first()))))
+        val units = Json.parseToJsonElement(json).jsonObject.getValue("units").jsonObject
+        assertEquals(setOf("imperial", "speed", "h12"), units.keys)
+        assertEquals(1, import(json).first?.imported)
+    }
+
     private fun export(docs: List<RunDocument>): String {
         val out = ByteArrayOutputStream()
         val left = docs.iterator()
-        val header = ExportHeader(exportedAt = "2026-12-16T12:00:00Z", deviceId = "d", appVersion = "t")
+        val header = ExportHeader(
+            exportedAt = "2026-12-16T12:00:00Z",
+            deviceId = "d",
+            appVersion = "t",
+            units = ExportUnits(imperial = false, speed = true, h12 = false),
+        )
         val count = runBlocking { RunExport.write(out, header) { if (left.hasNext()) left.next() else null } }
         assertEquals(docs.size, count)
         return out.toString("UTF-8")

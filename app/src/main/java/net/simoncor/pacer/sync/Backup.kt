@@ -2,6 +2,7 @@ package net.simoncor.pacer.sync
 
 import android.database.SQLException
 import android.net.Uri
+import android.text.format.DateFormat
 import android.util.Log
 import android.widget.Toast
 import java.io.IOException
@@ -9,6 +10,7 @@ import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -30,6 +32,7 @@ object Backup {
                 exportedAt = Instant.now().toString(),
                 deviceId = app.settings.deviceId(),
                 appVersion = BuildConfig.VERSION_NAME,
+                units = ExportUnits.from(app.settings.settings.first(), DateFormat.is24HourFormat(app)),
             )
             // "wt" also empties the file, for when an older, longer export is replaced.
             val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no output stream")
