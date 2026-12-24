@@ -12,7 +12,7 @@ import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.TrackPoint
 
-/** A location fix as the tracker sees it; [speedMps] is null when the receiver gives none. */
+/** A location fix as the tracker sees it; [time] is on the run's clock, [speedMps] is null when the receiver gives none. */
 data class Fix(
     val time: Long,
     val position: LatLon,
@@ -32,11 +32,9 @@ data class LiveStats(
     val elapsedMs: Long,
     val distanceM: Double,
     val speedMps: Double?,
-    val avgRunSpeedMps: Double?,
     val cadenceSpm: Float?,
     val state: SegmentType,
     val autoState: Boolean,
-    val breakCount: Int,
     val accuracyM: Float?,
     val hasFix: Boolean,
 )
@@ -86,9 +84,6 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
 
     val pointCount: Int get() = points.size
     val state: SegmentType get() = segments.last().type
-    val breakCount: Int get() = segments.count { it.type != SegmentType.RUN }
-
-    fun route(): List<LatLon> = points.map { it.position }
 
     fun onStep(time: Long) {
         hasStepSensor = true
@@ -120,7 +115,8 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
         lastAccuracy = fix.accuracyM
         if (fix.accuracyM > MAX_ACCURACY_M) return false.also { fixTrace(fix, "accuracy") }
         val prev = points.lastOrNull()
-        if (prev != null && fix.time <= prev.time) return false.also { fixTrace(fix, "stale") }
+        val after = prev?.time ?: (startTime - 1)
+        if (fix.time <= after) return false.also { fixTrace(fix, "stale") }
         val d = prev?.let { Geo.distanceM(it.position, fix.position) } ?: 0.0
         val dt = prev?.let { (fix.time - it.time) / 1000.0 } ?: 0.0
         if (prev != null && d / dt > MAX_SPEED_MPS) return false.also { fixTrace(fix, "jump") }
@@ -252,31 +248,16 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
         }
     }
 
-    fun stats(now: Long): LiveStats {
-        var runM = 0.0
-        var prev: TrackPoint? = null
-        val runIdx = segments.indices.filter { segments[it].type == SegmentType.RUN }.toSet()
-        for (p in points) {
-            val last = prev
-            prev = p
-            if (last != null && p.segmentIndex in runIdx) runM += Geo.distanceM(last.position, p.position)
-        }
-        val runMs = segments.indices.filter { it in runIdx }.sumOf { i ->
-            (segments.getOrNull(i + 1)?.startTime ?: now) - segments[i].startTime
-        }
-        return LiveStats(
-            elapsedMs = now - startTime,
-            distanceM = distanceM,
-            speedMps = recentSpeed(now),
-            avgRunSpeedMps = if (runMs > 30_000 && runM > 50) runM / (runMs / 1000.0) else null,
-            cadenceSpm = cadence(now),
-            state = state,
-            autoState = segments.last().auto,
-            breakCount = breakCount,
-            accuracyM = lastAccuracy,
-            hasFix = lastAccuracy != null && lastAccuracy!! <= MAX_ACCURACY_M,
-        )
-    }
+    fun stats(now: Long): LiveStats = LiveStats(
+        elapsedMs = now - startTime,
+        distanceM = distanceM,
+        speedMps = recentSpeed(now),
+        cadenceSpm = cadence(now),
+        state = state,
+        autoState = segments.last().auto,
+        accuracyM = lastAccuracy,
+        hasFix = lastAccuracy != null && lastAccuracy!! <= MAX_ACCURACY_M,
+    )
 
     fun finish(end: Long, plan: Schedule?, barometer: Boolean = false): RecordedRun =
         assemble(id, startTime, end, points, segments, plan).copy(barometer = barometer)

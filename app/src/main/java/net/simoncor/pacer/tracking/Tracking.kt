@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
-import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.domain.SchedulePosition
 import net.simoncor.pacer.sync.PacerJson
@@ -18,7 +17,6 @@ data class LiveRun(
     val stats: LiveStats,
     val schedule: Schedule?,
     val position: SchedulePosition?,
-    val route: List<LatLon>,
     /** This run writes a debug log. */
     val debugLog: Boolean = false,
 )

@@ -50,6 +50,7 @@ import net.simoncor.pacer.domain.AltitudeFusion
 import net.simoncor.pacer.domain.BlockType
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.LatLon
+import net.simoncor.pacer.domain.RunClock
 import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.domain.ScheduleClock
 import net.simoncor.pacer.domain.SegmentType
@@ -74,7 +75,7 @@ class TrackingService : Service() {
     private var lastCueMs = -1L
     private var lastNotifiedSecond = -1L
     private var lastCheckpoint = 0L
-    private var route: List<LatLon> = emptyList()
+    private var clock = RunClock(System.currentTimeMillis(), SystemClock.elapsedRealtime())
     private var wakeLock: PowerManager.WakeLock? = null
 
     // Debug log (Settings > Debug); null when off.
@@ -109,8 +110,7 @@ class TrackingService : Service() {
 
     private val stepListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
-            val ageMs = (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000
-            tracker?.onStep(System.currentTimeMillis() - ageMs)
+            tracker?.onStep(clock.atNanos(event.timestamp))
             stepsThisSecond++
         }
 
@@ -134,8 +134,8 @@ class TrackingService : Service() {
                 begin(intent.getStringExtra(EXTRA_SCHEDULE)?.let { PacerJson.decodeFromString<Schedule>(it) })
             }
             ACTION_BREAK -> tracker?.let {
-                it.toggleBreak(System.currentTimeMillis())
-                update(System.currentTimeMillis(), force = true)
+                it.toggleBreak(now())
+                update(now(), force = true)
             } ?: stopSelf()
             ACTION_STOP -> finish()
             else -> if (tracker == null) stopSelf()
@@ -143,9 +143,11 @@ class TrackingService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun now() = clock.at(SystemClock.elapsedRealtime())
+
     private fun begin(plan: Schedule?) {
-        val now = System.currentTimeMillis()
-        val run = RunTracker(startTime = now)
+        clock = RunClock(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        val run = RunTracker(startTime = now())
         tracker = run
         schedule = plan
         createChannel()
@@ -278,7 +280,7 @@ class TrackingService : Service() {
     }
 
     private fun onLocation(location: Location) {
-        val now = System.currentTimeMillis()
+        val now = now()
         if (lastFixAt > 0 && now - lastFixAt > FIX_GAP_MS) trace?.event("fix_gap", mapOf("ms" to now - lastFixAt))
         lastFixAt = now
         // GPS height is only worth keeping once the receiver trusts it; the first minute is often tens of metres off.
@@ -297,7 +299,7 @@ class TrackingService : Service() {
         lastPressure = pressure
         tracker?.onFix(
             Fix(
-                time = location.time,
+                time = clock.atNanos(location.elapsedRealtimeNanos),
                 position = LatLon(location.latitude, location.longitude),
                 accuracyM = if (location.hasAccuracy()) location.accuracy else 99f,
                 speedMps = if (location.hasSpeed()) location.speed else null,
@@ -310,7 +312,7 @@ class TrackingService : Service() {
 
     private fun tick() {
         val run = tracker ?: return
-        val now = System.currentTimeMillis()
+        val now = now()
         trace?.let { log ->
             // A late tick means the phone held the app back (CPU suspended, Doze).
             if (lastTickAt > 0 && now - lastTickAt > STALL_MS) log.event("stall", mapOf("ms" to now - lastTickAt))
@@ -347,13 +349,11 @@ class TrackingService : Service() {
 
     private fun update(now: Long, force: Boolean) {
         val run = tracker ?: return
-        if (route.size != run.pointCount) route = run.route()
         val live = LiveRun(
             startTime = run.startTime,
             stats = run.stats(now),
             schedule = schedule,
             position = schedule?.let { ScheduleClock.at(it, now - run.startTime) },
-            route = route,
             debugLog = trace != null,
         )
         Tracking.publish(live)
@@ -368,7 +368,7 @@ class TrackingService : Service() {
         val run = tracker ?: return stopSelf()
         tracker = null
         cleanup()
-        val now = System.currentTimeMillis()
+        val now = now()
         val recorded = run.finish(now, schedule, barometer = lastPressure != null)
         val keep = recorded.worthKeeping
         val file = journal
