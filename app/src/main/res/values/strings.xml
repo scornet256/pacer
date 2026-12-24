@@ -18,6 +18,7 @@
     <string name="action_stop">Hold to stop</string>
     <string name="stop_hint">Hold the button to stop the run</string>
     <string name="run_too_short">Too short to save</string>
+    <string name="run_save_failed">Saving failed. Free up some space and restart Pacer; the run is kept until then.</string>
     <string name="keep_screen_on">Keep the screen on</string>
     <string name="block_warmup">Warm-up</string>
     <string name="block_cooldown">Cool-down</string>

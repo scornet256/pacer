@@ -70,6 +70,13 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        // The database tests run on Robolectric.
+        unitTests.isIncludeAndroidResources = true
+        // android.util.Log does nothing in the plain JVM tests.
+        unitTests.isReturnDefaultValues = true
+    }
+
     lint {
         warningsAsErrors = true
         abortOnError = true
@@ -120,4 +127,5 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }

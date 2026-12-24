@@ -2,6 +2,7 @@ package net.simoncor.pacer.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
@@ -42,8 +43,12 @@ interface RunDao {
     @Query("DELETE FROM runs WHERE isDemo = 1")
     suspend fun deleteDemoRuns()
 
-    @Insert
+    /** Returns -1 when a run with this uuid is already there. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertRun(run: RunEntity): Long
+
+    @Query("SELECT id FROM runs WHERE uuid = :uuid")
+    suspend fun idOf(uuid: String): Long
 
     @Insert
     suspend fun insertPoints(points: List<TrackPointEntity>)
@@ -51,9 +56,11 @@ interface RunDao {
     @Insert
     suspend fun insertSegments(segments: List<SegmentEntity>)
 
+    /** Stores the run and returns its id; a run that is already stored is left as it is. */
     @Transaction
     suspend fun insertFull(run: RunEntity, points: List<TrackPointEntity>, segments: List<SegmentEntity>): Long {
         val id = insertRun(run)
+        if (id == -1L) return idOf(run.uuid)
         insertPoints(points.map { it.copy(runId = id) })
         insertSegments(segments.map { it.copy(runId = id) })
         return id

@@ -50,6 +50,13 @@ data class RecordedRun(
     val breakTimeMs: Long get() = breaks.sumOf { it.durationMs }
     val breakCount: Int get() = breaks.size
     val totalDistanceM: Double get() = segments.sumOf { it.distanceM }
+
+    /** Long enough to be a run, not a mistaken tap on Start. */
+    val worthKeeping: Boolean get() = points.size >= 2 && endTime - startTime >= MIN_RUN_MS
+
+    private companion object {
+        const val MIN_RUN_MS = 60_000L
+    }
 }
 
 /**

@@ -281,23 +281,26 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
     fun finish(end: Long, plan: Schedule?, barometer: Boolean = false): RecordedRun =
         assemble(id, startTime, end, points, segments, plan).copy(barometer = barometer)
 
-    fun checkpoint(now: Long, plan: Schedule?, barometer: Boolean = false) = Checkpoint(
-        id = id,
-        startTime = startTime,
-        lastTime = now,
-        schedule = plan?.label,
-        plan = plan,
-        barometer = barometer,
-        segments = segments.toList(),
-        t = points.map { it.time },
-        lat = points.map { it.position.lat },
-        lon = points.map { it.position.lon },
-        accuracyM = points.map { it.accuracyM },
-        speedMps = points.map { it.speedMps },
-        segment = points.map { it.segmentIndex },
-        altitudeM = points.map { it.altitudeM },
-        cadenceSpm = points.map { it.cadenceSpm },
-    )
+    /** The state of the run and its points from index [from] on, for the [RunJournal]. */
+    fun checkpoint(now: Long, plan: Schedule?, barometer: Boolean = false, from: Int = 0): Checkpoint {
+        val new = points.subList(from.coerceIn(0, points.size), points.size)
+        return Checkpoint(
+            id = id,
+            startTime = startTime,
+            lastTime = now,
+            plan = plan,
+            barometer = barometer,
+            segments = segments.toList(),
+            from = points.size - new.size,
+            t = new.map { it.time },
+            lat = new.map { it.position.lat },
+            lon = new.map { it.position.lon },
+            accuracyM = new.map { it.accuracyM },
+            speedMps = new.map { it.speedMps },
+            altitudeM = new.map { it.altitudeM },
+            cadenceSpm = new.map { it.cadenceSpm },
+        )
+    }
 
     companion object {
         const val MAX_ACCURACY_M = 25f
@@ -313,46 +316,51 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
     }
 }
 
-/** The run in progress, written to disk every few seconds so a killed app loses at most that much. */
+/**
+ * One line of the [RunJournal]: the run's state at [lastTime] and its points from index [from] on. The points carry no
+ * segment: a break is dated back over points that are already written, so [toRun] works it out from the segments.
+ */
 @Serializable
 data class Checkpoint(
     val id: String,
     val startTime: Long,
     val lastTime: Long,
-    val schedule: String?,
     val segments: List<OpenSegment>,
+    val from: Int,
     val t: List<Long>,
     val lat: List<Double>,
     val lon: List<Double>,
     val accuracyM: List<Float>,
     val speedMps: List<Float>,
-    val segment: List<Int>,
     val altitudeM: List<Double?>,
     val cadenceSpm: List<Float?>,
-    /** Added in v0.16.0; older checkpoints have only the label. */
     val plan: Schedule? = null,
-    /** Added in v0.18.0. */
     val barometer: Boolean = false,
 ) {
-    fun toRun(): RecordedRun = assemble(
-        id = id,
-        start = startTime,
-        end = max(lastTime, t.lastOrNull() ?: lastTime),
-        points = t.indices.map {
-            TrackPoint(
-                t[it],
-                LatLon(lat[it], lon[it]),
-                accuracyM[it],
-                speedMps[it],
-                segment[it],
-                altitudeM[it],
-                cadenceSpm[it],
-            )
-        },
-        open = segments,
-        plan = plan,
-        schedule = schedule,
-    ).copy(barometer = barometer)
+    /** This checkpoint followed by [next]; points that are in both come from [next]. */
+    operator fun plus(next: Checkpoint): Checkpoint {
+        val keep = (next.from - from).coerceIn(0, t.size)
+        return next.copy(
+            from = from,
+            t = t.take(keep) + next.t,
+            lat = lat.take(keep) + next.lat,
+            lon = lon.take(keep) + next.lon,
+            accuracyM = accuracyM.take(keep) + next.accuracyM,
+            speedMps = speedMps.take(keep) + next.speedMps,
+            altitudeM = altitudeM.take(keep) + next.altitudeM,
+            cadenceSpm = cadenceSpm.take(keep) + next.cadenceSpm,
+        )
+    }
+
+    fun toRun(): RecordedRun {
+        var segment = 0
+        val points = t.indices.map { i ->
+            while (segment < segments.lastIndex && segments[segment + 1].startTime <= t[i]) segment++
+            TrackPoint(t[i], LatLon(lat[i], lon[i]), accuracyM[i], speedMps[i], segment, altitudeM[i], cadenceSpm[i])
+        }
+        val end = max(lastTime, t.lastOrNull() ?: lastTime)
+        return assemble(id, startTime, end, points, segments, plan).copy(barometer = barometer)
+    }
 }
 
 /**
@@ -366,7 +374,6 @@ fun assemble(
     points: List<TrackPoint>,
     open: List<OpenSegment>,
     plan: Schedule?,
-    schedule: String? = plan?.label,
 ): RecordedRun {
     val kept = mutableListOf<OpenSegment>()
     val remap = IntArray(open.size)
@@ -399,7 +406,7 @@ fun assemble(
         endTime = end,
         points = newPoints,
         segments = segments,
-        schedule = schedule,
+        schedule = plan?.label,
         plan = plan,
     )
 }

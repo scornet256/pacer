@@ -13,7 +13,7 @@ class DebugTraceTest {
     @Test
     fun writesOneJsonObjectPerLine() {
         val dir = Files.createTempDirectory("traces").toFile()
-        val trace = DebugTrace.open(dir, 1_000)
+        val trace = DebugTrace.open(dir, 1_000)!!
         trace.event("fix", mapOf("acc" to 4.5f, "speed" to Double.NaN, "result" to "kept", "n" to null), time = 1_500)
         trace.event("tick", mapOf("state" to "RUN"), time = 2_000)
         trace.close()
@@ -30,7 +30,7 @@ class DebugTraceTest {
     @Test
     fun keepsTheNewestLogs() {
         val dir = Files.createTempDirectory("traces").toFile()
-        for (start in 1L..15L) DebugTrace.open(dir, start * 1_000).close()
+        for (start in 1L..15L) DebugTrace.open(dir, start * 1_000)!!.close()
         val kept = DebugTrace.list(dir)
         assertEquals(DebugTrace.KEEP, kept.size)
         assertTrue(kept.first().name.contains("15000"))

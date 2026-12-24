@@ -64,6 +64,7 @@ import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Units
+import net.simoncor.pacer.tracking.Finished
 import net.simoncor.pacer.tracking.LiveRun
 import net.simoncor.pacer.tracking.Tracking
 import net.simoncor.pacer.ui.FloatingBarClearance
@@ -76,11 +77,10 @@ fun RunScreen(onOpenRun: (Long) -> Unit) {
     val live by Tracking.live.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         Tracking.finished.collect { result ->
-            val id = result.runId
-            if (id != null) {
-                onOpenRun(id)
-            } else {
-                Toast.makeText(context, R.string.run_too_short, Toast.LENGTH_SHORT).show()
+            when (result) {
+                is Finished.Saved -> onOpenRun(result.runId)
+                Finished.TooShort -> Toast.makeText(context, R.string.run_too_short, Toast.LENGTH_SHORT).show()
+                Finished.Failed -> Toast.makeText(context, R.string.run_save_failed, Toast.LENGTH_LONG).show()
             }
         }
     }

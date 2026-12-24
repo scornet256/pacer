@@ -1,6 +1,9 @@
 package net.simoncor.pacer
 
 import android.app.Application
+import android.database.SQLException
+import android.util.Log
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,8 +13,8 @@ import net.simoncor.pacer.data.RunRepository
 import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.settings.SettingsRepository
-import net.simoncor.pacer.tracking.Checkpoints
 import net.simoncor.pacer.tracking.DebugTrace
+import net.simoncor.pacer.tracking.RunJournal
 import net.simoncor.pacer.update.Updater
 import org.json.JSONArray
 import org.maplibre.android.MapLibre
@@ -26,18 +29,10 @@ class PacerApplication : Application() {
         MapLibre.getInstance(this)
         Updater.cleanup(this)
         appScope.launch { if (settings.claimDemoSeed()) addDemoRuns() }
-        // A run from a process that was killed mid-run; the service never outlives its process.
-        appScope.launch {
-            Checkpoints.recover(this@PacerApplication)?.let {
-                runs.save(it)
-                DebugTrace.append(
-                    DebugTrace.dir(this@PacerApplication),
-                    it.startTime,
-                    "recovered",
-                    mapOf("points" to it.points.size, "end" to it.endTime),
-                )
-            }
-        }
+        // Runs from a process that was killed mid-run; the service never outlives its process. Listed here, before a
+        // new run can start its own journal.
+        val leftBehind = RunJournal.leftBehind(filesDir)
+        if (leftBehind.isNotEmpty()) RunJournal.write(appScope) { leftBehind.forEach { recover(it) } }
         // A crash during a run with the debug log on lands in that log first.
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
@@ -50,6 +45,27 @@ class PacerApplication : Application() {
                 }
             }
             previous?.uncaughtException(thread, error)
+        }
+    }
+
+    /** Saves the run in [journal]; the journal stays for the next start when that fails. */
+    private suspend fun recover(journal: RunJournal) {
+        try {
+            val run = journal.read()?.takeIf { it.worthKeeping }
+            if (run != null) {
+                runs.save(run)
+                DebugTrace.append(
+                    DebugTrace.dir(this),
+                    run.startTime,
+                    "recovered",
+                    mapOf("points" to run.points.size, "end" to run.endTime),
+                )
+            }
+            journal.delete()
+        } catch (e: IOException) {
+            Log.e("Pacer", "Recovering a run failed", e)
+        } catch (e: SQLException) {
+            Log.e("Pacer", "Recovering a run failed", e)
         }
     }
 

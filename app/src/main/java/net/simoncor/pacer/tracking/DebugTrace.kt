@@ -6,6 +6,7 @@ import androidx.core.content.FileProvider
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.zip.GZIPOutputStream
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -22,8 +23,12 @@ class DebugTrace private constructor(val file: File) {
 
     @Synchronized
     fun event(type: String, fields: Map<String, Any?> = emptyMap(), time: Long = System.currentTimeMillis()) {
-        writer.write(line(type, fields, time))
-        writer.newLine()
+        try {
+            writer.write(line(type, fields, time))
+            writer.newLine()
+        } catch (ignored: IOException) {
+            // A full disk must not stop the run; the log just has a hole.
+        }
     }
 
     @Synchronized
@@ -33,7 +38,7 @@ class DebugTrace private constructor(val file: File) {
     fun close() {
         try {
             writer.close()
-        } catch (ignored: java.io.IOException) {
+        } catch (ignored: IOException) {
             // Closing a broken trace file is best effort.
         }
         if (current === this) current = null
@@ -56,10 +61,17 @@ class DebugTrace private constructor(val file: File) {
         fun list(dir: File): List<File> =
             dir.listFiles { f -> f.name.endsWith(".jsonl") }.orEmpty().sortedByDescending { it.name.timestamp() }
 
-        /** Starts (or continues) the log of the run that started at [startTime] and drops the oldest logs. */
-        fun open(dir: File, startTime: Long): DebugTrace {
+        /**
+         * Starts (or continues) the log of the run that started at [startTime] and drops the oldest logs. Null when
+         * the file cannot be made: the run goes on without a log.
+         */
+        fun open(dir: File, startTime: Long): DebugTrace? {
             dir.mkdirs()
-            val trace = DebugTrace(fileFor(dir, startTime))
+            val trace = try {
+                DebugTrace(fileFor(dir, startTime))
+            } catch (ignored: IOException) {
+                return null
+            }
             list(dir).drop(KEEP).forEach { it.delete() }
             current = trace
             return trace

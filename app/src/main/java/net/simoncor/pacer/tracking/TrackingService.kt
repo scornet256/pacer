@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.database.SQLException
 import android.graphics.drawable.Icon
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -34,7 +35,6 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import java.io.IOException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -66,6 +66,7 @@ class TrackingService : Service() {
     private val scope = MainScope()
     private val app get() = application as PacerApplication
     private var tracker: RunTracker? = null
+    private var journal: RunJournal? = null
     private var schedule: Schedule? = null
     private var settings = Settings()
     private var ticker: Job? = null
@@ -150,6 +151,7 @@ class TrackingService : Service() {
         createChannel()
         try {
             startForeground(NOTIFICATION_ID, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            journal = RunJournal.forRun(filesDir, run.id)
         } catch (e: Exception) {
             // No location permission or not allowed from the background: nothing to record.
             tracker = null
@@ -183,7 +185,7 @@ class TrackingService : Service() {
     }
 
     private fun openTrace(run: RunTracker) {
-        val log = DebugTrace.open(DebugTrace.dir(this), run.startTime)
+        val log = DebugTrace.open(DebugTrace.dir(this), run.startTime) ?: return
         trace = log
         run.trace = { type, fields -> log.event(type, fields) }
         fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -335,8 +337,10 @@ class TrackingService : Service() {
         update(now, force = false)
         if (now - lastCheckpoint > CHECKPOINT_MS) {
             lastCheckpoint = now
-            val checkpoint = run.checkpoint(now, schedule, barometer = lastPressure != null)
-            app.appScope.launch(Dispatchers.IO) { Checkpoints.write(this@TrackingService, checkpoint) }
+            journal?.let { file ->
+                val checkpoint = run.checkpoint(now, schedule, lastPressure != null, from = file.savedPoints)
+                RunJournal.write(app.appScope) { file.append(checkpoint) }
+            }
             trace?.event("checkpoint", mapOf("points" to run.pointCount, "distance" to run.distanceM))
         }
     }
@@ -366,7 +370,10 @@ class TrackingService : Service() {
         cleanup()
         val now = System.currentTimeMillis()
         val recorded = run.finish(now, schedule, barometer = lastPressure != null)
-        val keep = recorded.points.size >= 2 && recorded.endTime - recorded.startTime >= MIN_RUN_MS
+        val keep = recorded.worthKeeping
+        val file = journal
+        journal = null
+        val last = file?.let { run.checkpoint(now, schedule, lastPressure != null, from = it.savedPoints) }
         trace?.let { log ->
             log.event(
                 "finish",
@@ -383,10 +390,24 @@ class TrackingService : Service() {
         }
         trace = null
         Tracking.publish(null)
-        app.appScope.launch {
-            Checkpoints.delete(this@TrackingService)
-            Tracking.finished(Finished(if (keep) app.runs.save(recorded) else null))
-            if (keep && settings.healthConnect) {
+        RunJournal.write(app.appScope) {
+            if (!keep) {
+                file?.delete()
+                Tracking.finished(Finished.TooShort)
+                return@write
+            }
+            // The journal goes only after the run is in the database, so a failure in between loses nothing.
+            if (last != null) file.append(last)
+            val id = try {
+                app.runs.save(recorded)
+            } catch (e: SQLException) {
+                Log.e(TAG, "Saving the run failed; it stays in the journal", e)
+                Tracking.finished(Finished.Failed)
+                return@write
+            }
+            file?.delete()
+            Tracking.finished(Finished.Saved(id))
+            if (settings.healthConnect) {
                 runCatching { HealthConnect.write(this@TrackingService, recorded) }
                     .onSuccess { Log.i(TAG, "run ${recorded.id} written to Health Connect") }
                     .onFailure { Log.w(TAG, "Health Connect write failed", it) }
@@ -520,7 +541,6 @@ class TrackingService : Service() {
         private const val OLD_CHANNEL_ID = "run"
         private const val NOTIFICATION_ID = 1
         private const val CHECKPOINT_MS = 15_000L
-        private const val MIN_RUN_MS = 60_000L
         private const val POWER_EVERY_MS = 60_000L
         private const val STALL_MS = 2_000L
         private const val FIX_GAP_MS = 3_000L

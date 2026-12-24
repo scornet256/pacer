@@ -23,8 +23,15 @@ data class LiveRun(
     val debugLog: Boolean = false,
 )
 
-/** The outcome of Stop: the saved run's id, or null when it was too short to keep. */
-data class Finished(val runId: Long?)
+/** The outcome of Stop. */
+sealed interface Finished {
+    data class Saved(val runId: Long) : Finished
+
+    data object TooShort : Finished
+
+    /** The run is still in its journal; the next app start tries again. */
+    data object Failed : Finished
+}
 
 /** The bridge between the UI and [TrackingService]. */
 object Tracking {
