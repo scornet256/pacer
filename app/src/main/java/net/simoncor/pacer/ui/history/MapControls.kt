@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.simoncor.pacer.R
 import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 
 /**
@@ -23,7 +24,7 @@ import org.maplibre.android.maps.MapView
  * fingers move vertically.
  */
 @SuppressLint("ViewConstructor")
-class PacerMapView(context: Context) : MapView(context) {
+class PacerMapView(context: Context, options: MapLibreMapOptions) : MapView(context, options) {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
         return super.dispatchTouchEvent(event)

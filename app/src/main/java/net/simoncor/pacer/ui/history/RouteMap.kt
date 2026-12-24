@@ -1,6 +1,9 @@
 package net.simoncor.pacer.ui.history
 
 import android.graphics.Color
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -8,9 +11,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +28,7 @@ import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
@@ -29,6 +37,8 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
@@ -48,15 +58,19 @@ val WalkColor = androidx.compose.ui.graphics.Color(0xFFFF8F00)
 internal const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
 internal const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
 
-/** A MapView that follows the screen's lifecycle and is destroyed with the composable. */
+private const val FADE_MS = 200
+private const val MAX_COVER_MS = 1_000L
+
+/** A MapView that follows the screen's lifecycle and is destroyed with the composable; [blank] is its colour while empty. */
 @Composable
-internal fun rememberMapView(): PacerMapView {
+internal fun rememberMapView(blank: Int): PacerMapView {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
         // Loads the native library, so only once a map is needed; later calls do nothing.
         MapLibre.getInstance(context)
-        PacerMapView(context).apply { onCreate(null) }
+        val options = MapLibreMapOptions.createFromAttributes(context).foregroundLoadColor(blank)
+        PacerMapView(context, options).apply { onCreate(null) }
     }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -86,7 +100,25 @@ fun RouteMap(route: Route, modifier: Modifier = Modifier) {
     val runColor = MaterialTheme.colorScheme.primary.toArgb()
     val walkColor = WalkColor.toArgb()
     val padding = with(LocalDensity.current) { 48f * density }.toInt()
-    val mapView = rememberMapView()
+    val blank = MaterialTheme.colorScheme.surfaceContainer
+    val mapView = rememberMapView(blank.toArgb())
+
+    // The map stays covered until it is drawn, so it doesn't flash through its empty stages.
+    var styled by remember { mutableStateOf(false) }
+    var drawn by remember { mutableStateOf(false) }
+    val cover by animateFloatAsState(if (drawn) 0f else 1f, tween(FADE_MS), label = "map cover")
+    DisposableEffect(mapView) {
+        val listener = MapView.OnDidFinishRenderingMapListener { fully -> if (fully && styled) drawn = true }
+        mapView.addOnDidFinishRenderingMapListener(listener)
+        onDispose { mapView.removeOnDidFinishRenderingMapListener(listener) }
+    }
+    LaunchedEffect(styled) {
+        // On a slow or missing connection the route shows without waiting for every tile.
+        if (styled) {
+            delay(MAX_COVER_MS)
+            drawn = true
+        }
+    }
 
     LaunchedEffect(mapView, route, dark, runColor, walkColor) {
         mapView.getMapAsync { map ->
@@ -95,12 +127,14 @@ fun RouteMap(route: Route, modifier: Modifier = Modifier) {
             map.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else STYLE_LIGHT)) { style ->
                 addRoute(style, route, runColor, walkColor)
                 route.bounds?.let { map.moveCamera(CameraUpdateFactory.newLatLngBounds(it, padding)) }
+                styled = true
             }
         }
     }
 
     Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+        if (cover > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = cover }.background(blank))
         MapZoomButtons(mapView, Modifier.align(Alignment.BottomEnd).padding(12.dp))
     }
 }
