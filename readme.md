@@ -24,8 +24,7 @@ Your data stays on your phone.
 - **Run details**
 - **Stretches**
 
-The coach (suggestions to change your schedule or pace based on earlier runs) comes next; see
-[docs/plan.md](docs/plan.md).
+What comes next is in [docs/plan.md](docs/plan.md).
 
 ## Install
 

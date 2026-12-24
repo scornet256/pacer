@@ -10,7 +10,6 @@ not the features. They are:
    aggressively.
 2. **Telling a break apart from GPS noise.** A standing runner still "moves" 2-10 m per fix on raw GPS. You need
    to filter the fixes and use the step sensor as a second opinion.
-3. **Coaching that is honest.** This is rule-based advice from your own history, not a medical or AI coach.
 
 ## Test device
 
@@ -39,7 +38,7 @@ means for the plan:
 | Background | Foreground service (`location` type) + ongoing notification | Required for screen-off tracking |
 | Lock screen | Ongoing notification with live stats and Pause/Resume/Stop actions; Android 16 Live Update (`ProgressStyle`, promoted ongoing) where available | The official way to show a live activity on the lock screen |
 | DI / state | Hilt, ViewModel + StateFlow, Coroutines | Standard, testable |
-| Settings | DataStore | Units (metric default, imperial optional), auto-pause sensitivity, coach goals |
+| Settings | DataStore | Units (metric default, imperial optional), auto-pause sensitivity |
 | Build / CI | Gradle (Kotlin DSL, version catalog), Woodpecker: gitleaks, markdownlint, ktlint, Android lint (warnings are errors), unit tests, signed APK on a tag | Same pipeline style as the other repos |
 | Distribution | A signed APK, installed by hand; no Play Store | See Delivery |
 
@@ -78,10 +77,9 @@ app/
   ui/            Compose screens, theme, floating navigation
     run/         live run screen
     history/     run list + run detail
-    coach/       schedule and suggestions
     settings/
   tracking/      foreground service, location + sensor sources, state machine
-  domain/        filters, auto-pause detector, pace/split maths, coach rules (pure Kotlin, unit tested)
+  domain/        filters, auto-pause detector, pace/split maths (pure Kotlin, unit tested)
   data/          Room entities, DAOs, repositories, GPX export
 ```
 
@@ -101,8 +99,8 @@ through the same code path.
 
 ## UX
 
-Navigation is a floating, pill-shaped bottom bar (M3 Expressive "floating toolbar" style) with four tabs:
-**Run**, **History**, **Coach**, **Settings**. Material You dynamic colour,
+Navigation is a floating, pill-shaped bottom bar (M3 Expressive "floating toolbar" style) with three tabs:
+**Run**, **History**, **Settings**. Material You dynamic colour,
 edge-to-edge, predictive back, light and dark.
 
 ### Run tab
@@ -140,10 +138,6 @@ Tapping an item opens the run detail screen:
 3. Graphs with break bands: pace (or speed), cadence and elevation (shown when it varies by 3 m or more).
 4. The list of intervals, and splits per km with a pace bar.
 5. Actions: rename, export GPX, delete.
-
-### Coach tab
-
-See the coaching section below.
 
 ### Settings tab
 
@@ -192,32 +186,7 @@ route on the map stays one continuous line, with walking parts drawn dashed.
 Start and stop of the whole run stay manual. After a long auto-pause (10 min) the app asks in a notification
 "Finished? Stop run". It never stops a run on its own.
 
-## Coaching
-
-Rule-based, from your own data, and every suggestion says *why* (which numbers it's based on).
-
-Inputs per run: distance, moving time, average pace, pace variation (the spread of the splits), break count and
-break time, the run/break ratio, cadence, and days since the last run.
-
-Weekly load: distance per week, and acute load (7 days) against chronic load (28-day average).
-
-Example rules:
-
-- **Load:** don't grow weekly distance by more than about 10%. If the 7-day load is over 1.3x the 28-day average,
-  suggest an easy week.
-- **Run/break balance:** if the last 3 runs have fewer than 2 breaks and steady splits, suggest longer run
-  intervals (e.g. from 4 min run / 1 min break to 5/1). If breaks are getting longer or splits fade in the second
-  half, suggest more rest or a slower start.
-- **Pace:** if the average pace improved over 3 or more runs and the splits stay steady, suggest a
-  slightly faster target pace; if splits fade by more than 8%, suggest a slower start pace.
-- **Consistency:** a gap of over 7 days means the next run is easy and shorter.
-
-Output:
-
-- A short card list of "Next run" suggestions: target distance, target pace, and run/break intervals.
-- A simple weekly plan (3-4 runs) you can accept. An accepted plan becomes the run screen's interval guide,
-  with an alarm at each interval change (see Alarms).
-- Optional goals: "run 5 km without a break", "5 km under 30 min". The plan works towards the goal.
+## Schedules and alarms
 
 ### Schedules
 
@@ -231,8 +200,7 @@ Predefined interval schedules that time the run for you, e.g. **7 × 3:30 run / 
   foreground service, so it keeps time with the screen off.
 - The schedule is a clock, not a judge: if you keep walking when it says run, the timer goes on and the recorded
   segments still come from what you actually did (manual or automatic breaks).
-- Each run remembers its schedule, so history can show "7 × 3:30 / 1:30" and the coach can compare plan and
-  reality. The coach's weekly plans (see Coaching) are just schedules it suggests, e.g. 6 × 4:00 / 1:30 next.
+- Each run remembers its schedule, so history can show "7 × 3:30 / 1:30".
 - Starter schedules: 7 × 3:30 / 1:30, 8 × 1:00 / 1:30 (beginner), 5 × 5:00 / 1:00, and a continuous 30:00.
 
 ### Alarms
@@ -247,7 +215,7 @@ The app makes no sound except a short alarm that tells you to change what you're
 - Played on the alarm audio stream with a short transient audio focus, so music ducks for a second and resumes.
 - Settings: alarm volume, tone only, vibration only, or both.
 
-No heart rate: there is no wearable, so coaching relies only on pace, splits, cadence and breaks.
+No heart rate: there is no wearable, so runs are described by pace, splits, cadence and breaks only.
 
 ## Phases
 
@@ -295,12 +263,7 @@ Notes from the build:
 - Step detector + speed state machine, segments, break markers on the map.
 - Tuning with recorded runs: a GPX + sensor log replay harness in the unit tests.
 
-### Phase 5: coach
-
-- Metrics per run and per week, the rules engine, the Coach tab with suggestion cards.
-- Interval guide with the start/stop alarms (tone + vibration) on the run screen.
-
-### Phase 6: polish
+### Phase 5: polish
 
 - Settings (units, thresholds, alarm tone/vibration), backup/restore of the database to a file, widgets, a home-screen
   shortcut for "Start run", a battery check, and release 1.0.0.
@@ -312,7 +275,6 @@ Notes from the build:
 | OEM battery killers stop the service | Battery-optimisation prompt, foreground service, a test on the actual phone in phase 1 |
 | GPS drift makes wrong breaks or distance | Kalman filter, accuracy gate, the step sensor as a second signal |
 | Tile provider limits or changes | MapLibre can switch tile URLs in settings; tiles of past routes are cached |
-| Coach gives bad advice | Simple, explained rules; it only suggests, it never changes a plan on its own |
 
 ## Sharing and releases
 
@@ -334,3 +296,4 @@ Notes from the build:
 4. **Units:** metric by default (km, min/km, m); imperial (mi, min/mi, ft) as an option in settings.
 5. **Audio:** only alarms to start/stop running and breaks (see Alarms).
 6. **Heart rate:** none, there is no wearable.
+7. **Coach:** none. It was planned as rule-based suggestions, and dropped on 2026-12-24.

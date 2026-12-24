@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,7 +33,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.simoncor.pacer.R
 import net.simoncor.pacer.domain.Formatter
-import net.simoncor.pacer.ui.coach.CoachScreen
 import net.simoncor.pacer.ui.history.HistoryScreen
 import net.simoncor.pacer.ui.history.RunDetailScreen
 import net.simoncor.pacer.ui.run.RunScreen
@@ -43,7 +41,6 @@ import net.simoncor.pacer.ui.settings.SettingsScreen
 enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
     RUN(R.string.tab_run, Icons.AutoMirrored.Rounded.DirectionsRun),
     HISTORY(R.string.tab_history, Icons.Rounded.History),
-    COACH(R.string.tab_coach, Icons.Rounded.Insights),
     SETTINGS(R.string.tab_settings, Icons.Rounded.Settings),
 }
 
@@ -78,7 +75,6 @@ fun PacerApp() {
                     when (current) {
                         Tab.RUN -> RunScreen(onOpenRun = { openRunId = it })
                         Tab.HISTORY -> HistoryScreen(onOpenRun = { openRunId = it })
-                        Tab.COACH -> CoachScreen()
                         Tab.SETTINGS -> SettingsScreen()
                     }
                 }

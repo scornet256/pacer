@@ -3,7 +3,6 @@
     <string name="app_name">Pacer</string>
     <string name="tab_run">Run</string>
     <string name="tab_history">History</string>
-    <string name="tab_coach">Coach</string>
     <string name="run_placeholder">Ready when you are</string>
     <string name="notification_channel">Run in progress</string>
     <string name="state_starting">Starting run</string>
@@ -83,8 +82,6 @@
     <string name="health_privacy_body">When sharing is on, Pacer writes each finished run to Health Connect: a running session with its time, route, run and walk segments, and the distance. Pacer does not read any health data. Your runs stay on your phone; nothing is sent to a server. Turn sharing off in Pacer\'s settings or revoke access in Health Connect at any time.</string>
     <string name="history_empty">No runs yet</string>
     <string name="history_empty_hint">Your runs show up here after the first one.</string>
-    <string name="coach_empty">Nothing to coach yet</string>
-    <string name="coach_empty_hint">Suggestions start after a few runs.</string>
     <string name="sensors_title">Sensors</string>
     <string name="sensor_present">Present</string>
     <string name="sensor_missing">Missing</string>
