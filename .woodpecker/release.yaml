@@ -20,7 +20,7 @@ steps:
       PACER_KEYSTORE_FILE: "/tmp/pacer-release.p12"
     commands:
       - "echo \"$${PACER_KEYSTORE_B64}\" | base64 -d > \"$${PACER_KEYSTORE_FILE}\""
-      - "./gradlew --no-daemon ktlintCheck lintRelease assembleRelease :app:cyclonedxDirectBom"
+      - "./gradlew --no-daemon ktlintCheck lintRelease testDebugUnitTest assembleRelease :app:cyclonedxDirectBom"
       - "mkdir -p out"
       - "cp app/build/reports/cyclonedx-direct/bom.json \"out/pacer-${CI_COMMIT_TAG}-sbom.cyclonedx.json\""
       - "cp app/build/outputs/apk/release/pacer-*-release.apk \"out/pacer-${CI_COMMIT_TAG#v}.apk\""

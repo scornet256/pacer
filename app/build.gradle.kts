@@ -55,6 +55,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // The map library is over 10 MB per CPU type, and every phone Pacer is for is arm64. Debug builds keep all
+            // of them, for the emulator.
+            ndk { abiFilters += "arm64-v8a" }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
         }
@@ -83,6 +86,8 @@ android {
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
         // Timber comes in with MapLibre; Pacer logs with android.util.Log.
         disable += "LogNotTimber"
+        // Releases are arm64 only: Pacer is for phones, not Chromebooks.
+        disable += "ChromeOsAbiSupport"
     }
 }
 

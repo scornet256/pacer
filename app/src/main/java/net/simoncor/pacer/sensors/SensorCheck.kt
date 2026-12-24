@@ -7,7 +7,7 @@ import android.hardware.SensorManager
 
 data class SensorCheck(val name: String, val present: Boolean)
 
-// What the phone offers for tracking; shown on the Run tab until tracking exists.
+/** What the phone offers for tracking; shown in Settings. */
 fun sensorReport(context: Context): List<SensorCheck> {
     val sensors = context.getSystemService(SensorManager::class.java)
     val pm = context.packageManager

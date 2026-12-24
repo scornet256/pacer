@@ -56,25 +56,32 @@ class CuePlayer(private val context: Context) {
             .setAudioAttributes(attributes)
             .build()
         audio.requestAudioFocus(focus)
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(attributes)
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(Chime.RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build(),
-            )
-            .setBufferSizeInBytes(pcm.size * 2)
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .build()
-        track.write(pcm, 0, pcm.size)
-        track.play()
-        val millis = pcm.size * 1000L / Chime.RATE
-        handler.postDelayed({
-            track.release()
+        var track: AudioTrack? = null
+        fun done() {
+            track?.release()
             audio.abandonAudioFocusRequest(focus)
-        }, millis + 400)
+        }
+        try {
+            track = AudioTrack.Builder()
+                .setAudioAttributes(attributes)
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(Chime.RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track.write(pcm, 0, pcm.size)
+            track.play()
+        } catch (e: Exception) {
+            // Without this, music would stay turned down.
+            done()
+            throw e
+        }
+        handler.postDelayed(::done, pcm.size * 1000L / Chime.RATE + 400)
     }
 
     private fun vibrate(cue: Cue) {

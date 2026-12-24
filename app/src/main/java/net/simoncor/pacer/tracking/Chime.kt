@@ -1,5 +1,6 @@
 package net.simoncor.pacer.tracking
 
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -30,7 +31,12 @@ object Chime {
 
     private const val TICK_PEAK = 0.28
 
-    fun pcm(cue: Cue): ShortArray = when (cue) {
+    private val sounds = ConcurrentHashMap<Cue, ShortArray>()
+
+    /** The samples of a cue; made once, then kept. */
+    fun pcm(cue: Cue): ShortArray = sounds.getOrPut(cue) { synthesise(cue) }
+
+    private fun synthesise(cue: Cue): ShortArray = when (cue) {
         Cue.RUN -> phrase(listOf(E5 to 0.55, A5 to 0.9), step = 0.13)
         Cue.WALK -> phrase(listOf(A5 to 0.55, E5 to 0.9), step = 0.13)
         Cue.DONE -> phrase(listOf(C5 to 0.6, E5 to 0.6, G5 to 0.6, C6 to 1.3), step = 0.12)

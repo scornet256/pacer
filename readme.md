@@ -36,7 +36,8 @@ phone and open it, or from a laptop:
 adb install -r pacer-X.Y.Z.apk
 ```
 
-Requires Android 10 or newer and Google Play services. Built and tested for Android 16 (Motorola Edge 70).
+Requires a 64-bit ARM phone with Android 10 or newer and Google Play services. Built and tested for Android 16
+(Motorola Edge 70).
 
 Tip: set Pacer's battery use to *Unrestricted* in the app settings, so the phone never pauses a long run.
 

@@ -125,7 +125,4 @@ object Stretches {
             ),
         ),
     )
-
-    /** Index of the stretch for the [breakNumber]-th break of a run, rotating through the list. */
-    fun indexForBreak(breakNumber: Int): Int = breakNumber.mod(all.size)
 }

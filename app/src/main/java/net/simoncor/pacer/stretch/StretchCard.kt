@@ -37,14 +37,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * All stretches as cards to swipe through, opening on [startIndex], with page dots underneath that show how many
- * there are and which one is shown.
- */
+/** All stretches as cards to swipe through, with page dots underneath that show how many there are. */
 @Composable
-fun StretchPager(modifier: Modifier = Modifier, startIndex: Int = 0, pagePadding: Dp = 0.dp) {
+fun StretchPager(modifier: Modifier = Modifier, pagePadding: Dp = 0.dp) {
     val stretches = Stretches.all
-    val pager = rememberPagerState(initialPage = startIndex) { stretches.size }
+    val pager = rememberPagerState { stretches.size }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalPager(
             state = pager,

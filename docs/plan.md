@@ -281,8 +281,8 @@ Notes from the build:
   progress is written to disk every 15 s; a killed app saves it on the next start.
 - Some receivers report a speed of 0 while you move (the emulator always does); when the positions show clear
   movement over 5 s the tracker trusts them instead.
-- The Android 16 Live Update is requested through the `android.requestPromotedOngoing` extra, because the API 36
-  stubs lack `setRequestPromotedOngoing`.
+- The Android 16 Live Update is requested through the `android.requestPromotedOngoing` extra, because
+  `setRequestPromotedOngoing` only exists from API 36.1.
 - Not yet tested on the Edge 70 outdoors: the first real run is the phase 1 check.
 
 ### Phase 3: history

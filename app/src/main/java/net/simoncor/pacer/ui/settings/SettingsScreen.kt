@@ -7,38 +7,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,13 +34,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,25 +45,15 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.simoncor.pacer.BuildConfig
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
-import net.simoncor.pacer.domain.SpeedDisplay
-import net.simoncor.pacer.domain.Units
 import net.simoncor.pacer.health.HealthConnect
 import net.simoncor.pacer.sensors.sensorReport
-import net.simoncor.pacer.settings.AlarmMode
-import net.simoncor.pacer.settings.ClockFormat
 import net.simoncor.pacer.settings.Settings
-import net.simoncor.pacer.settings.ThemeMode
 import net.simoncor.pacer.stretch.StretchPager
 import net.simoncor.pacer.sync.Backup
 import net.simoncor.pacer.tracking.DebugTrace
-import net.simoncor.pacer.tracking.Tracking
 import net.simoncor.pacer.ui.FloatingBarClearance
-import net.simoncor.pacer.update.Reason
-import net.simoncor.pacer.update.UpdateState
-import net.simoncor.pacer.update.Updater
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +61,7 @@ fun SettingsScreen() {
     val context = LocalContext.current
     val app = context.applicationContext as PacerApplication
     val scope = rememberCoroutineScope()
+    val save: Save = { change -> scope.launch { app.settings.change() } }
     val settings by app.settings.settings.collectAsStateWithLifecycle(Settings())
     val demoCount by app.runs.demoCount.collectAsStateWithLifecycle(0)
     // Pull to refresh re-runs the version check and re-reads permissions and sensors.
@@ -158,111 +129,11 @@ fun SettingsScreen() {
         ) {
             Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium)
 
-            SettingsCard(stringResource(R.string.settings_appearance)) {
-                Choice(
-                    options = ThemeMode.entries,
-                    selected = settings.theme,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                ThemeMode.SYSTEM -> R.string.theme_system
-                                ThemeMode.LIGHT -> R.string.theme_light
-                                ThemeMode.DARK -> R.string.theme_dark
-                            },
-                        )
-                    },
-                    onSelect = { scope.launch { app.settings.setTheme(it) } },
-                )
-            }
+            AppearanceCard(settings, save)
 
-            SettingsCard(stringResource(R.string.settings_units)) {
-                Choice(
-                    options = Units.entries,
-                    selected = settings.units,
-                    label = {
-                        stringResource(if (it == Units.METRIC) R.string.units_metric else R.string.units_imperial)
-                    },
-                    onSelect = { scope.launch { app.settings.setUnits(it) } },
-                )
-                Text(
-                    stringResource(R.string.settings_speed_display),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Choice(
-                    options = SpeedDisplay.entries,
-                    selected = settings.speedDisplay,
-                    label = {
-                        stringResource(if (it == SpeedDisplay.PACE) R.string.speed_pace else R.string.speed_speed)
-                    },
-                    onSelect = { scope.launch { app.settings.setSpeedDisplay(it) } },
-                )
-                Text(
-                    stringResource(R.string.settings_clock),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Choice(
-                    options = ClockFormat.entries,
-                    selected = settings.clock,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                ClockFormat.SYSTEM -> R.string.theme_system
-                                ClockFormat.H24 -> R.string.clock_24h
-                                ClockFormat.H12 -> R.string.clock_12h
-                            },
-                        )
-                    },
-                    onSelect = { scope.launch { app.settings.setClock(it) } },
-                )
-            }
+            UnitsCard(settings, save)
 
-            SettingsCard(stringResource(R.string.settings_running)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.auto_breaks), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.auto_breaks_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Switch(
-                        checked = settings.autoBreaks,
-                        onCheckedChange = { scope.launch { app.settings.setAutoBreaks(it) } },
-                    )
-                }
-                Column {
-                    Text(stringResource(R.string.stretch_tips), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.stretch_tips_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = { showStretches = true }) { Text(stringResource(R.string.stretch_preview)) }
-                Text(
-                    stringResource(R.string.settings_alarms),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Choice(
-                    options = AlarmMode.entries,
-                    selected = settings.alarms,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                AlarmMode.BOTH -> R.string.alarms_both
-                                AlarmMode.SOUND -> R.string.alarms_sound
-                                AlarmMode.VIBRATION -> R.string.alarms_vibration
-                            },
-                        )
-                    },
-                    onSelect = { scope.launch { app.settings.setAlarms(it) } },
-                )
-            }
+            RunningCard(settings, save, onShowStretches = { showStretches = true })
 
             SettingsCard(stringResource(R.string.settings_permissions)) {
                 PermissionRows(refreshes)
@@ -406,155 +277,3 @@ private fun StretchSheet(onDismiss: () -> Unit) {
         StretchPager(pagePadding = 24.dp, modifier = Modifier.padding(bottom = 16.dp))
     }
 }
-
-@Composable
-private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
-    }
-}
-
-@Composable
-private fun <T> Choice(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-            ) {
-                Text(label(option))
-            }
-        }
-    }
-}
-
-/** The installed version, whether a newer release exists, and links to it and to the source. */
-@Composable
-private fun AppVersion(latest: Release?, checked: Boolean) {
-    val context = LocalContext.current
-    val current = "v" + BuildConfig.VERSION_NAME
-    val release = latest
-    val level = release?.let { updateLevel(it.version, BuildConfig.VERSION_NAME) }
-    fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    when {
-        !checked -> StatusRow(
-            icon = Icons.Rounded.Refresh,
-            ok = false,
-            name = current,
-            status = stringResource(R.string.update_checking),
-        )
-        // Offline or server down: say so quietly, like a missing sensor.
-        release == null -> StatusRow(
-            icon = Icons.Rounded.RemoveCircleOutline,
-            ok = false,
-            name = current,
-            status = stringResource(R.string.update_unknown),
-        )
-        level == UpdateLevel.CURRENT -> StatusRow(
-            icon = Icons.Rounded.CheckCircle,
-            ok = true,
-            name = current,
-            status = stringResource(R.string.update_none),
-            color = if (dark) SoftGreenDark else SoftGreenLight,
-        )
-        else -> StatusRow(
-            icon = Icons.Rounded.Warning,
-            ok = false,
-            name = current,
-            status = stringResource(R.string.update_available, release.tag),
-            onClick = { open(release.url) },
-            color = if (level == UpdateLevel.MAJOR) {
-                MaterialTheme.colorScheme.error
-            } else if (dark) {
-                OrangeDark
-            } else {
-                OrangeLight
-            },
-        )
-    }
-    val apk = release?.apk
-    if (release != null && apk != null && level != null && level != UpdateLevel.CURRENT) {
-        UpdateButton(release, apk)
-    }
-    LinkButton(stringResource(R.string.source_code)) { open(REPO_URL) }
-}
-
-/** Downloads and installs [release] in the app; Android asks to confirm, and refuses an APK with another key. */
-@Composable
-private fun UpdateButton(release: Release, apk: Asset) {
-    val context = LocalContext.current
-    val state by Updater.state.collectAsStateWithLifecycle()
-    val running by Tracking.live.collectAsStateWithLifecycle()
-    var askedToAllow by rememberSaveable { mutableStateOf(false) }
-    if (running != null) {
-        UpdateHint(stringResource(R.string.update_after_run))
-        return
-    }
-    when (val current = state) {
-        is UpdateState.Downloading -> {
-            LinearProgressIndicator(progress = { current.progress }, modifier = Modifier.fillMaxWidth())
-            UpdateHint(stringResource(R.string.update_downloading, (current.progress * 100).toInt()))
-        }
-        UpdateState.Installing -> UpdateHint(stringResource(R.string.update_installing))
-        else -> {
-            FilledTonalButton(onClick = {
-                if (Updater.canInstall(context)) {
-                    askedToAllow = false
-                    Updater.start(context, apk.url, apk.size)
-                } else {
-                    askedToAllow = true
-                    context.startActivity(
-                        Intent(
-                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            "package:${context.packageName}".toUri(),
-                        ),
-                    )
-                }
-            }) {
-                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.update_install, release.tag))
-            }
-            when {
-                askedToAllow -> UpdateHint(stringResource(R.string.update_allow))
-                current is UpdateState.Failed -> UpdateHint(
-                    stringResource(
-                        if (current.reason == Reason.DOWNLOAD) {
-                            R.string.update_download_failed
-                        } else {
-                            R.string.update_install_failed
-                        },
-                    ),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpdateHint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun LinkButton(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 0.dp)) {
-        Text(text)
-        Spacer(Modifier.width(8.dp))
-        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-    }
-}
-
-private val SoftGreenDark = Color(0xFF81C784)
-private val SoftGreenLight = Color(0xFF388E3C)
-private val OrangeDark = Color(0xFFFFB74D)
-private val OrangeLight = Color(0xFFEF6C00)

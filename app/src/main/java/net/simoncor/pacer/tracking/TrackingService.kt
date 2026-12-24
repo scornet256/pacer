@@ -48,6 +48,7 @@ import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
 import net.simoncor.pacer.domain.AltitudeFusion
 import net.simoncor.pacer.domain.BlockType
+import net.simoncor.pacer.domain.Cue
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RunClock
@@ -162,6 +163,8 @@ class TrackingService : Service() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pacer:run")
             .apply { acquire(6 * 60 * 60 * 1000L) }
+        // Ready before the first cue, so making the sounds does not hold up the clock.
+        if (plan != null) app.appScope.launch { Cue.entries.forEach { Chime.pcm(it) } }
         startLocation()
         startSteps()
         startBarometer()
@@ -540,7 +543,8 @@ class TrackingService : Service() {
         private const val STALL_MS = 2_000L
         private const val FIX_GAP_MS = 3_000L
 
-        // Notification.Builder#setRequestPromotedOngoing is not in the API 36 stubs yet; this is the extra it sets.
+        // Notification.Builder#setRequestPromotedOngoing needs Android 16 QPR2 (API 36.1); this is the extra it sets,
+        // and that works on the first Android 16 too.
         private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
     }
 }
