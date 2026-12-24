@@ -9,12 +9,16 @@ import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.Split
 import net.simoncor.pacer.domain.Splits
 import net.simoncor.pacer.domain.Steps
+import net.simoncor.pacer.domain.TrackPoint
 
 /** Everything the run detail screen shows, worked out once per run and unit, away from the main thread. */
 data class RunDetails(
     val run: RunEntity,
     val segments: List<Segment>,
+    val track: List<TrackPoint>,
     val route: Route,
+    /** Null without a route. */
+    val outline: Outline?,
     val unitM: Double,
     val steps: Int?,
     val splits: List<Split>,
@@ -39,7 +43,9 @@ data class RunDetails(
             return RunDetails(
                 run = detail.run,
                 segments = segments,
+                track = points,
                 route = Route.of(points, segments),
+                outline = Outline.of(points),
                 unitM = unitM,
                 steps = Steps.total(points),
                 splits = Splits.of(points, segments, unitM),

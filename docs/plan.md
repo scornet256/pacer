@@ -136,6 +136,7 @@ Tapping an item opens the run detail screen:
 2. Below the map: a summary (time, distance, moving time, break time, average and best pace, cadence, elevation
    gain).
 3. Graphs with break bands: pace (or speed), cadence and elevation (shown when it varies by 3 m or more).
+   Dragging sideways over one picks a moment: all graphs show their value there, and a dot shows the place on the route.
 4. The list of intervals, and splits per km with a pace bar.
 5. Actions: rename, export GPX, delete.
 

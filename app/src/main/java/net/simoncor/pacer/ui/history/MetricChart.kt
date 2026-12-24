@@ -1,6 +1,8 @@
 package net.simoncor.pacer.ui.history
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,15 +18,19 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import net.simoncor.pacer.domain.Formatter
+import net.simoncor.pacer.domain.RunSeries
 import net.simoncor.pacer.domain.Sample
 
 /**
  * A line over the run's time axis. Breaks show as shaded bands; [invert] puts low values at the
- * top, which is what you want for pace (faster is higher).
+ * top, which is what you want for pace (faster is higher). Tapping or dragging sideways picks a time: [cursor], shared by
+ * the graphs of a run.
  */
 @Composable
 fun MetricChart(
@@ -36,6 +42,8 @@ fun MetricChart(
     color: Color,
     label: (Double) -> String,
     summary: String,
+    cursor: () -> Long?,
+    onCursor: (Long) -> Unit,
     invert: Boolean = false,
     minSpan: Double = 0.0,
 ) {
@@ -61,17 +69,22 @@ fun MetricChart(
     Column {
         Row {
             Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Text(summary, style = MaterialTheme.typography.titleSmall, color = color)
+            Reading(samples, cursor, label, summary, color)
         }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(150.dp),
+                .height(150.dp)
+                .pointerInput(start, end) {
+                    detectTapGestures { onCursor(timeAt(it.x, start, end)) }
+                }
+                .pointerInput(start, end) {
+                    detectHorizontalDragGestures { change, _ -> onCursor(timeAt(change.position.x, start, end)) }
+                },
         ) {
-            val labelWidth = 44.dp.toPx()
             val bottom = size.height - 18.dp.toPx()
             val top = 6.dp.toPx()
-            val left = labelWidth
+            val left = LabelWidth.toPx()
             val width = size.width - left
             fun x(t: Long) = left + width * (t - start).toFloat() / (end - start)
             fun y(v: Double): Float {
@@ -118,6 +131,32 @@ fun MetricChart(
                 color,
                 style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
+
+            cursor()?.let { t ->
+                drawLine(axisStyle.color, Offset(x(t), top), Offset(x(t), bottom), strokeWidth = 1.5.dp.toPx())
+                RunSeries.valueAt(samples, t)?.let { drawCircle(color, 5.dp.toPx(), Offset(x(t), y(it))) }
+            }
         }
     }
+}
+
+/** The value at the cursor, or [summary] while there is none. Apart, so only this changes while dragging. */
+@Composable
+private fun Reading(
+    samples: List<Sample>,
+    cursor: () -> Long?,
+    label: (Double) -> String,
+    summary: String,
+    color: Color,
+) {
+    val text = cursor()?.let { t -> RunSeries.valueAt(samples, t)?.let(label) ?: "–" } ?: summary
+    Text(text, style = MaterialTheme.typography.titleSmall, color = color)
+}
+
+private val LabelWidth = 44.dp
+
+private fun PointerInputScope.timeAt(x: Float, start: Long, end: Long): Long {
+    val left = LabelWidth.toPx()
+    val part = ((x - left) / (size.width - left)).coerceIn(0f, 1f)
+    return start + (part.toDouble() * (end - start)).toLong()
 }

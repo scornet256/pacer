@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -93,9 +94,12 @@ internal fun rememberMapView(blank: Int): PacerMapView {
     return mapView
 }
 
-/** The route on an OpenStreetMap map: running solid, walking dashed, start and finish marked. */
+/**
+ * The route on an OpenStreetMap map: running solid, walking dashed, start and finish marked. [mark] is one more place to
+ * point out.
+ */
 @Composable
-fun RouteMap(route: Route, modifier: Modifier = Modifier) {
+fun RouteMap(route: Route, mark: () -> LatLon?, modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val runColor = MaterialTheme.colorScheme.primary.toArgb()
     val walkColor = WalkColor.toArgb()
@@ -126,9 +130,16 @@ fun RouteMap(route: Route, modifier: Modifier = Modifier) {
             map.uiSettings.isTiltGesturesEnabled = false
             map.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else STYLE_LIGHT)) { style ->
                 addRoute(style, route, runColor, walkColor)
+                addMark(style, mark())
                 route.bounds?.let { map.moveCamera(CameraUpdateFactory.newLatLngBounds(it, padding)) }
                 styled = true
             }
+        }
+    }
+
+    LaunchedEffect(mapView, mark) {
+        snapshotFlow(mark).collect { at ->
+            mapView.getMapAsync { map -> map.style?.getSourceAs<GeoJsonSource>(MARK)?.setGeoJson(feature(at)) }
         }
     }
 
@@ -182,6 +193,23 @@ class Route private constructor(
         private fun end(at: LatLon, name: String): Feature =
             Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)).apply { addStringProperty("end", name) }
     }
+}
+
+private const val MARK = "route-mark"
+
+private fun feature(at: LatLon?): FeatureCollection =
+    FeatureCollection.fromFeatures(listOfNotNull(at?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }))
+
+private fun addMark(style: Style, at: LatLon?) {
+    style.addSource(GeoJsonSource(MARK, feature(at)))
+    style.addLayer(
+        CircleLayer(MARK, MARK).withProperties(
+            PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleColor(Color.BLACK),
+            PropertyFactory.circleStrokeColor(Color.WHITE),
+            PropertyFactory.circleStrokeWidth(2.5f),
+        ),
+    )
 }
 
 private fun addRoute(style: Style, route: Route, runColor: Int, walkColor: Int) {

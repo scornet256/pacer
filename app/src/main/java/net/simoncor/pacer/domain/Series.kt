@@ -64,6 +64,25 @@ object RunSeries {
         }
     }
 
+    /** The value nearest to [time]; null in a gap. */
+    fun valueAt(samples: List<Sample>, time: Long): Double? = nearest(samples, time) { it.time }?.value
+
+    /** The point nearest to [time]. */
+    fun pointAt(points: List<TrackPoint>, time: Long): TrackPoint? = nearest(points, time) { it.time }
+
+    /** [items] are in order of time. */
+    private inline fun <T> nearest(items: List<T>, time: Long, crossinline timeOf: (T) -> Long): T? {
+        val found = items.binarySearch { timeOf(it).compareTo(time) }
+        if (found >= 0) return items[found]
+        val after = items.getOrNull(-found - 1)
+        val before = items.getOrNull(-found - 2)
+        return when {
+            before == null -> after
+            after == null -> before
+            else -> if (time - timeOf(before) <= timeOf(after) - time) before else after
+        }
+    }
+
     /** Longer than the pauses the GPS jitter filter leaves in a slow walk (up to about 15 s). */
     private const val GAP_MS = 30_000L
 }

@@ -8,6 +8,7 @@ import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.TrackPoint
 import net.simoncor.pacer.domain.Units
+import net.simoncor.pacer.ui.history.Outline
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -66,6 +67,32 @@ class SeriesTest {
         assertEquals(400, small.size)
         assertNull(small.single { it.value == null }.value)
         assertNotNull(small.first().value)
+    }
+
+    @Test
+    fun theNearestMomentIsPicked() {
+        val samples = listOf(Sample(10, 1.0), Sample(20, null), Sample(40, 3.0))
+        assertEquals(1.0, RunSeries.valueAt(samples, 0)!!, 0.0)
+        assertEquals(1.0, RunSeries.valueAt(samples, 15)!!, 0.0)
+        assertNull(RunSeries.valueAt(samples, 29))
+        assertEquals(3.0, RunSeries.valueAt(samples, 31)!!, 0.0)
+        assertEquals(3.0, RunSeries.valueAt(samples, 99)!!, 0.0)
+        assertNull(RunSeries.valueAt(emptyList(), 5))
+        assertEquals(2000L, RunSeries.pointAt(listOf(point(1), point(2), point(9)), 2400)?.time)
+    }
+
+    @Test
+    fun theOutlineKeepsItsShape() {
+        fun at(lat: Double, lon: Double) = TrackPoint(0, LatLon(lat, lon), 5f, 3f, 0, null, null)
+        assertNull(Outline.of(listOf(at(52.0, 5.0))))
+        assertNull(Outline.of(listOf(at(52.0, 5.0), at(52.0, 5.0))))
+        // Twice as high as wide on the ground: a degree of longitude at 60 degrees north is half as long.
+        val outline = Outline.of(listOf(at(59.98, 5.0), at(60.0, 5.02)))!!
+        val (first, last) = outline.line.first() to outline.line.last()
+        assertEquals(1f, first.y, 1e-3f)
+        assertEquals(0f, last.y, 1e-3f)
+        assertEquals(0.25f, first.x, 1e-3f)
+        assertEquals(0.75f, last.x, 1e-3f)
     }
 
     @Test

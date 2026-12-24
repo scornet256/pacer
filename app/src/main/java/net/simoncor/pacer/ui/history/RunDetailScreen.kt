@@ -29,7 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +45,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
+import net.simoncor.pacer.data.RunEntity
 import net.simoncor.pacer.domain.Formatter
+import net.simoncor.pacer.domain.LatLon
+import net.simoncor.pacer.domain.RunSeries
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Split
@@ -58,6 +64,12 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
         value = withContext(Dispatchers.Default) { RunDetails.of(run, unitM) }
     }
 
+    // The moment picked in the graphs.
+    var cursor by remember(runId) { mutableStateOf<Long?>(null) }
+    val mark = remember(runId) {
+        { cursor?.let { t -> detail?.let { RunSeries.pointAt(it.track, t)?.position } } }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         val d = detail
         Column(
@@ -71,7 +83,7 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
                     .height(380.dp)
                     .background(MaterialTheme.colorScheme.surfaceContainer),
             ) {
-                if (d != null) RouteMap(d.route, Modifier.fillMaxSize())
+                if (d != null) RouteMap(d.route, mark, Modifier.fillMaxSize())
                 // Part of the map header, so it scrolls away instead of covering the stats.
                 FilledTonalIconButton(
                     onClick = onBack,
@@ -82,13 +94,13 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
             }
-            if (d != null) DetailBody(d)
+            if (d != null) DetailBody(d, mark, { cursor }, { cursor = it })
         }
     }
 }
 
 @Composable
-private fun DetailBody(detail: RunDetails) {
+private fun DetailBody(detail: RunDetails, mark: () -> LatLon?, cursor: () -> Long?, onCursor: (Long) -> Unit) {
     val format = LocalFormatter.current
     val run = detail.run
 
@@ -133,7 +145,7 @@ private fun DetailBody(detail: RunDetails) {
             ),
         )
 
-        Charts(detail, format)
+        Charts(detail, format, mark, cursor, onCursor)
 
         if (detail.segments.size > 1) {
             Section(stringResource(R.string.section_intervals)) {
@@ -184,12 +196,26 @@ private fun DetailBody(detail: RunDetails) {
 }
 
 @Composable
-private fun Charts(detail: RunDetails, format: Formatter) {
+private fun Charts(
+    detail: RunDetails,
+    format: Formatter,
+    mark: () -> LatLon?,
+    cursor: () -> Long?,
+    onCursor: (Long) -> Unit,
+) {
     val run = detail.run
     val breaks = detail.breaks
     val altitudeRange = detail.altitudeRangeM
 
     Section(stringResource(R.string.section_graphs)) {
+        // The map is out of sight by the time the graphs are in view, so the route is here again.
+        if (detail.outline != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RouteOutline(detail.outline, mark, Modifier.size(96.dp))
+                Spacer(Modifier.width(16.dp))
+                Moment(run, format, cursor)
+            }
+        }
         if (format.speedDisplay == SpeedDisplay.PACE) {
             MetricChart(
                 title = stringResource(R.string.graph_pace),
@@ -201,6 +227,8 @@ private fun Charts(detail: RunDetails, format: Formatter) {
                 label = { Formatter.clock((it * 1000).toLong()) },
                 summary = format.pace(run.runDistanceM, run.movingTimeMs),
                 invert = true,
+                cursor = cursor,
+                onCursor = onCursor,
             )
         } else {
             MetricChart(
@@ -212,6 +240,8 @@ private fun Charts(detail: RunDetails, format: Formatter) {
                 color = MaterialTheme.colorScheme.primary,
                 label = { "%.1f".format(it) },
                 summary = format.pace(run.runDistanceM, run.movingTimeMs),
+                cursor = cursor,
+                onCursor = onCursor,
             )
         }
         if (detail.cadence.isNotEmpty()) {
@@ -224,6 +254,8 @@ private fun Charts(detail: RunDetails, format: Formatter) {
                 color = MaterialTheme.colorScheme.tertiary,
                 label = { "%.0f".format(it) },
                 summary = detail.runningCadence?.let { "%.0f spm".format(it) }.orEmpty(),
+                cursor = cursor,
+                onCursor = onCursor,
             )
         }
         // Flat runs (a few metres of GPS/baro noise) get no elevation graph.
@@ -238,6 +270,8 @@ private fun Charts(detail: RunDetails, format: Formatter) {
                 label = { format.height(it) },
                 summary = format.height(altitudeRange),
                 minSpan = ELEVATION_MIN_SPAN_M,
+                cursor = cursor,
+                onCursor = onCursor,
             )
             if (!run.barometer) {
                 Text(
@@ -250,6 +284,28 @@ private fun Charts(detail: RunDetails, format: Formatter) {
         Text(
             stringResource(R.string.graph_breaks_hint),
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** When the picked moment was, or how to pick one. */
+@Composable
+private fun Moment(run: RunEntity, format: Formatter, cursor: () -> Long?) {
+    val at = cursor()
+    if (at == null) {
+        Text(
+            stringResource(R.string.graph_cursor_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    Column {
+        Text(Formatter.clock(at - run.startTime), style = MaterialTheme.typography.titleLarge)
+        Text(
+            format.timeOfDay(at),
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
