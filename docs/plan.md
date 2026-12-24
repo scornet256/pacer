@@ -95,7 +95,7 @@ through the same code path.
   `AUTO`).
 - `Split`: derived per kilometre, computed on save.
 - Every run has a UUID, `createdAt`/`updatedAt` and a sync state (`LOCAL`, `PENDING`, `SYNCED`), so it can be
-  pushed to a server later. Track points carry optional altitude and cadence. See [sync.md](sync.md).
+  pushed to a server. Track points carry optional altitude and cadence. See [sync.md](sync.md).
 
 ## UX
 
@@ -141,8 +141,8 @@ Tapping an item opens the run detail screen:
 
 ### Settings tab
 
-Theme (system, light, dark), units (metric, imperial) and pace or speed, the stretches, backup and sync (JSON export
-now, server sync later), demo runs, and a sensor check.
+Theme (system, light, dark), units (metric, imperial) and pace or speed, the stretches, backup and sync (JSON export,
+and a server of your own), demo runs, and a sensor check.
 
 ### Stretches
 

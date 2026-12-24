@@ -4,6 +4,8 @@
         <include domain="database" path="." />
         <include domain="sharedpref" path="." />
         <include domain="file" path="datastore" />
+        <!-- the key to the server; a direct transfer to a new phone does take it along -->
+        <exclude domain="file" path="datastore/server.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="." />

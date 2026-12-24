@@ -2,9 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- map tiles -->
+    <!-- map tiles, and the user's own Pacer server -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- that server when it is in the same house; asked for when pairing -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- recording a run -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -52,6 +55,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- the button under the QR code of a Pacer server, for a browser on this phone -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pacer" />
+            </intent-filter>
         </activity>
 
         <!-- why Pacer asks for Health Connect access -->
@@ -89,6 +99,17 @@
         <receiver
             android:name=".update.UpdateReceiver"
             android:exported="false" />
+
+        <!-- Sends new runs to the paired server, once there is a connection. -->
+        <service
+            android:name=".sync.ServerJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Has Google Play install its code scanner together with Pacer, not at the first scan. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
 
         <service
             android:name=".tracking.TrackingService"

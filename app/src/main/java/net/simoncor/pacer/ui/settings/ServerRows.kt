@@ -1,0 +1,189 @@
+package net.simoncor.pacer.ui.settings
+
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
+import net.simoncor.pacer.PacerApplication
+import net.simoncor.pacer.R
+import net.simoncor.pacer.settings.Server
+import net.simoncor.pacer.sync.Backup
+import net.simoncor.pacer.sync.ServerJob
+import net.simoncor.pacer.sync.ServerLinking
+import net.simoncor.pacer.sync.ServerSync
+import net.simoncor.pacer.ui.LocalFormatter
+import net.simoncor.pacer.ui.common.currentLocale
+import net.simoncor.pacer.ui.mayUseLocalNetwork
+import net.simoncor.pacer.ui.rememberLocalNetwork
+
+/** Google's scanner: it shows its own screen, so Pacer itself never needs the camera. */
+private fun scanCode(context: Context, app: PacerApplication) {
+    val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+    GmsBarcodeScanning.getClient(context, options).startScan()
+        .addOnSuccessListener { ServerLinking.open(app, it.rawValue.orEmpty()) }
+        .addOnFailureListener {
+            Log.w("Pacer", "The code scanner failed", it)
+            Toast.makeText(context, R.string.server_no_scanner, Toast.LENGTH_LONG).show()
+        }
+}
+
+/** The Pacer server: pair with it, or see how the sync is doing. */
+@Composable
+internal fun ServerRows(busy: Boolean) {
+    val context = LocalContext.current
+    val app = context.applicationContext as PacerApplication
+    val server = app.server.server.collectAsStateWithLifecycle(null).value
+    val scan = rememberLocalNetwork { scanCode(context, app) }
+
+    Text(server?.name ?: stringResource(R.string.server), style = MaterialTheme.typography.bodyLarge)
+    if (server == null || server.refused) {
+        Text(
+            stringResource(if (server == null) R.string.server_hint else R.string.server_refused),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (server == null) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.error
+            },
+        )
+        FilledTonalButton(onClick = scan) { Text(stringResource(R.string.server_scan)) }
+        return
+    }
+    Paired(server, busy, app, scan)
+}
+
+@Composable
+private fun Paired(server: Server, busy: Boolean, app: PacerApplication, onScan: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val waiting by app.runs.waitingCount.collectAsStateWithLifecycle(0)
+    var local by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) {
+        local = mayUseLocalNetwork(context)
+        onPauseOrDispose {}
+    }
+    var missing by remember { mutableStateOf<Int?>(null) }
+    var disconnecting by remember { mutableStateOf(false) }
+
+    Column {
+        Text(
+            lastSync(server, waiting),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!local) {
+            Text(
+                stringResource(R.string.server_local_network),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            TextButton(onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
+                )
+            }) { Text(stringResource(R.string.open_app_settings)) }
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FilledTonalButton(enabled = !busy, onClick = { Backup.sync(app) }) {
+            Text(stringResource(R.string.server_sync_now))
+        }
+        FilledTonalButton(onClick = onScan) { Text(stringResource(R.string.server_login)) }
+        FilledTonalButton(
+            enabled = !busy,
+            onClick = {
+                scope.launch {
+                    try {
+                        val count = ServerSync.missing(app).size
+                        if (count > 0) {
+                            missing = count
+                        } else {
+                            Toast.makeText(context, R.string.server_nothing_missing, Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: IOException) {
+                        Log.w("Pacer", "Looking for runs to restore failed", e)
+                        Toast.makeText(context, R.string.server_unreachable, Toast.LENGTH_LONG).show()
+                    }
+                }
+            },
+        ) { Text(stringResource(R.string.server_restore)) }
+        TextButton(enabled = !busy, onClick = { disconnecting = true }) {
+            Text(stringResource(R.string.server_disconnect))
+        }
+    }
+
+    missing?.let { count ->
+        Confirm(
+            title = pluralStringResource(R.plurals.server_restore_title, count, count),
+            text = stringResource(R.string.server_restore_text),
+            button = stringResource(R.string.server_restore),
+            onDismiss = { missing = null },
+        ) { Backup.restore(app) }
+    }
+    if (disconnecting) {
+        Confirm(
+            title = stringResource(R.string.server_disconnect_title, server.name),
+            text = stringResource(R.string.server_disconnect_text),
+            button = stringResource(R.string.server_disconnect),
+            onDismiss = { disconnecting = false },
+        ) {
+            ServerJob.cancel(app)
+            app.appScope.launch { ServerSync.disconnect(app) }
+        }
+    }
+}
+
+@Composable
+private fun Confirm(title: String, text: String, button: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onConfirm()
+            }) { Text(button) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.history_cancel)) } },
+    )
+}
+
+@Composable
+private fun lastSync(server: Server, waiting: Int): String {
+    if (waiting > 0) return pluralStringResource(R.plurals.server_waiting, waiting, waiting)
+    val at = server.lastSync ?: return stringResource(R.string.server_never)
+    val day = DateTimeFormatter.ofPattern("d MMMM", currentLocale())
+        .format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
+    return stringResource(R.string.server_last_sync, day, LocalFormatter.current.timeOfDay(at))
+}

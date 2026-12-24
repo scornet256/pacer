@@ -16,11 +16,11 @@ import net.simoncor.pacer.BuildConfig
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
 
-/** Export and import from Settings. They belong to the app, not the screen: leaving Settings does not cut them off. */
+/** Export, import and sync from Settings. They belong to the app, not the screen: leaving Settings does not cut them off. */
 object Backup {
     private val _busy = MutableStateFlow(false)
 
-    /** An export or import is going on. */
+    /** One of them is going on. */
     val busy = _busy.asStateFlow()
 
     fun export(app: PacerApplication, uri: Uri) = start(app) {
@@ -57,6 +57,7 @@ object Backup {
                 // Reading is one long blocking call on an IO thread, so each save may block it too.
                 save = { run -> runBlocking { app.runs.save(run) } },
             )
+            app.syncRuns()
             if (result == null) app.getString(R.string.import_not_pacer) else message(app, result)
         } catch (e: IOException) {
             failed(app, e, R.string.import_failed)
@@ -65,6 +66,35 @@ object Backup {
         } catch (e: SQLException) {
             failed(app, e, R.string.import_failed)
         }
+    }
+
+    fun sync(app: PacerApplication) = start(app) {
+        server(app, R.string.server_sync_failed) {
+            val sent = ServerSync.sync(app)
+            if (sent == 0) {
+                app.getString(R.string.server_up_to_date)
+            } else {
+                app.resources.getQuantityString(R.plurals.server_sent, sent, sent)
+            }
+        }
+    }
+
+    /** Gets the runs from the server that are not on this phone. */
+    fun restore(app: PacerApplication) = start(app) {
+        server(app, R.string.server_restore_failed) {
+            val count = ServerSync.restore(app)
+            app.resources.getQuantityString(R.plurals.server_restored, count, count)
+        }
+    }
+
+    private suspend fun server(app: PacerApplication, message: Int, work: suspend () -> String): String = try {
+        work()
+    } catch (e: ServerSync.NotPaired) {
+        failed(app, e, R.string.server_refused)
+    } catch (e: IOException) {
+        failed(app, e, message)
+    } catch (e: SQLException) {
+        failed(app, e, message)
     }
 
     private fun message(app: PacerApplication, result: RunImport.Result): String {

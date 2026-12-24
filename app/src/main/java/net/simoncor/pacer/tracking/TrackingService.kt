@@ -410,6 +410,7 @@ class TrackingService : Service() {
             file?.delete()
             Tracking.finished(Finished.Saved(id))
             app.shareRuns()
+            app.syncRuns()
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

@@ -1,5 +1,6 @@
 package net.simoncor.pacer
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -17,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.settings.ClockFormat
 import net.simoncor.pacer.settings.ThemeMode
+import net.simoncor.pacer.sync.ServerLinking
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.PacerApp
 import net.simoncor.pacer.ui.theme.PacerTheme
@@ -26,6 +28,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as PacerApplication
+        // Not again after a rotation.
+        if (savedInstanceState == null) openLink(intent)
         var loaded = false
         setContent {
             // Nothing is drawn before the settings are read, so the app never opens in the wrong theme.
@@ -64,5 +68,14 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openLink(intent)
+    }
+
+    private fun openLink(intent: Intent) {
+        if (intent.action == Intent.ACTION_VIEW) ServerLinking.incoming.value = intent.dataString
     }
 }

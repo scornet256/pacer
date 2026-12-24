@@ -7,6 +7,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+data class RunSyncState(val uuid: String, val syncState: String)
+
 @Dao
 interface RunDao {
     @Query("SELECT * FROM runs ORDER BY startTime DESC")
@@ -32,6 +34,15 @@ interface RunDao {
 
     @Query("UPDATE runs SET syncState = :state, updatedAt = :now WHERE uuid = :uuid")
     suspend fun setSyncState(uuid: String, state: String, now: Long)
+
+    @Query("SELECT uuid, syncState FROM runs WHERE isDemo = 0")
+    suspend fun syncStates(): List<RunSyncState>
+
+    @Query("UPDATE runs SET syncState = 'PENDING' WHERE isDemo = 0")
+    suspend fun resetSync()
+
+    @Query("SELECT COUNT(*) FROM runs WHERE syncState = 'PENDING'")
+    fun observeWaiting(): Flow<Int>
 
     @Query("SELECT id FROM runs WHERE healthPending = 1 ORDER BY startTime")
     suspend fun healthPending(): List<Long>

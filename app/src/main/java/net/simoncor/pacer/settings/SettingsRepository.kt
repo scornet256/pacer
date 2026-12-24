@@ -95,6 +95,19 @@ class SettingsRepository(private val context: Context) {
         if ((it[selectedKey] ?: Schedule.STARTER_DEFAULT) == id) it[selectedKey] = ""
     }
 
+    /** The schedules once the user changed something; null while they are still the starters. */
+    suspend fun ownSchedules(): List<Schedule>? = context.dataStore.data.first().let { p ->
+        if (p[schedulesKey] == null) null else p.schedules()
+    }
+
+    /** Takes over schedules from the server; one that is already here stays as it is. */
+    suspend fun addSchedules(schedules: List<Schedule>) = context.dataStore.edit {
+        if (schedules.isEmpty()) return@edit
+        val own = if (it[schedulesKey] == null) emptyList() else it.schedules()
+        val ids = own.map { s -> s.id }.toSet()
+        it[schedulesKey] = PacerJson.encodeToString(own + schedules.filter { s -> s.id !in ids })
+    }
+
     suspend fun setClock(value: ClockFormat) = context.dataStore.edit { it[clock] = value.name }
 
     suspend fun setAutoBreaks(value: Boolean) = context.dataStore.edit { it[autoBreaks] = value }

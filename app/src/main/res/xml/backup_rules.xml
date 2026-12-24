@@ -3,4 +3,6 @@
     <include domain="database" path="." />
     <include domain="sharedpref" path="." />
     <include domain="file" path="datastore" />
+    <!-- the key to the server -->
+    <exclude domain="file" path="datastore/server.preferences_pb" />
 </full-backup-content>

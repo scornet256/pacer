@@ -14,6 +14,9 @@ data class RunDetail(val run: RunEntity, val points: List<TrackPoint>, val segme
 
 class RunRepository(private val dao: RunDao) {
     val runs: Flow<List<RunEntity>> = dao.observeRuns()
+
+    /** How many runs the server does not have yet. */
+    val waitingCount: Flow<Int> = dao.observeWaiting()
     val demoCount: Flow<Int> = dao.observeDemoCount()
 
     suspend fun detail(run: RunEntity): RunDetail = RunDetail(
@@ -34,52 +37,63 @@ class RunRepository(private val dao: RunDao) {
         },
     )
 
-    /** [toHealth]: the run still has to go to Health Connect, see [net.simoncor.pacer.health.HealthConnect.share]. */
-    suspend fun save(run: RecordedRun, now: Long = System.currentTimeMillis(), toHealth: Boolean = false): Long =
-        dao.insertFull(
-            run = RunEntity(
-                uuid = run.id,
-                startTime = run.startTime,
-                endTime = run.endTime,
-                runDistanceM = run.runDistanceM,
-                walkDistanceM = run.walkDistanceM,
-                movingTimeMs = run.movingTimeMs,
-                breakTimeMs = run.breakTimeMs,
-                breakCount = run.breakCount,
-                isDemo = run.isDemo,
-                createdAt = now,
-                updatedAt = now,
-                syncState = if (run.isDemo) SyncState.LOCAL.name else SyncState.PENDING.name,
-                schedule = run.schedule,
-                plan = run.plan?.let { PacerJson.encodeToString(it) },
-                barometer = run.barometer,
-                healthPending = toHealth,
-            ),
-            points = run.points.map {
-                TrackPointEntity(
-                    runId = 0,
-                    time = it.time,
-                    lat = it.position.lat,
-                    lon = it.position.lon,
-                    accuracyM = it.accuracyM,
-                    speedMps = it.speedMps,
-                    segmentIndex = it.segmentIndex,
-                    altitudeM = it.altitudeM,
-                    cadenceSpm = it.cadenceSpm,
-                )
-            },
-            segments = run.segments.map {
-                SegmentEntity(
-                    runId = 0,
-                    segmentIndex = it.index,
-                    type = it.type.name,
-                    startTime = it.startTime,
-                    endTime = it.endTime,
-                    distanceM = it.distanceM,
-                    auto = it.auto,
-                )
-            },
-        )
+    /**
+     * [toHealth]: the run still has to go to Health Connect, see [net.simoncor.pacer.health.HealthConnect.share].
+     * [synced]: it comes from the server.
+     */
+    suspend fun save(
+        run: RecordedRun,
+        now: Long = System.currentTimeMillis(),
+        toHealth: Boolean = false,
+        synced: Boolean = false,
+    ): Long = dao.insertFull(
+        run = RunEntity(
+            uuid = run.id,
+            startTime = run.startTime,
+            endTime = run.endTime,
+            runDistanceM = run.runDistanceM,
+            walkDistanceM = run.walkDistanceM,
+            movingTimeMs = run.movingTimeMs,
+            breakTimeMs = run.breakTimeMs,
+            breakCount = run.breakCount,
+            isDemo = run.isDemo,
+            createdAt = now,
+            updatedAt = now,
+            syncState = when {
+                run.isDemo -> SyncState.LOCAL
+                synced -> SyncState.SYNCED
+                else -> SyncState.PENDING
+            }.name,
+            schedule = run.schedule,
+            plan = run.plan?.let { PacerJson.encodeToString(it) },
+            barometer = run.barometer,
+            healthPending = toHealth,
+        ),
+        points = run.points.map {
+            TrackPointEntity(
+                runId = 0,
+                time = it.time,
+                lat = it.position.lat,
+                lon = it.position.lon,
+                accuracyM = it.accuracyM,
+                speedMps = it.speedMps,
+                segmentIndex = it.segmentIndex,
+                altitudeM = it.altitudeM,
+                cadenceSpm = it.cadenceSpm,
+            )
+        },
+        segments = run.segments.map {
+            SegmentEntity(
+                runId = 0,
+                segmentIndex = it.index,
+                type = it.type.name,
+                startTime = it.startTime,
+                endTime = it.endTime,
+                distanceM = it.distanceM,
+                auto = it.auto,
+            )
+        },
+    )
 
     suspend fun deleteDemoRuns() = dao.deleteDemoRuns()
 
@@ -100,8 +114,25 @@ class RunRepository(private val dao: RunDao) {
     /** Sharing was turned off: runs still waiting stay on the phone. */
     suspend fun clearHealthPending() = dao.clearHealthPending()
 
-    /** Runs a server does not have yet. Nothing reads this until sync exists. */
+    /** Runs the server does not have yet. */
     suspend fun pendingSync(): List<RunEntity> = dao.pendingSync()
 
-    suspend fun markSynced(uuid: String) = dao.setSyncState(uuid, SyncState.SYNCED.name, System.currentTimeMillis())
+    suspend fun markSynced(uuid: String) = setSyncState(uuid, SyncState.SYNCED)
+
+    /** This run is not to be sent (again). */
+    suspend fun markLocal(uuid: String) = setSyncState(uuid, SyncState.LOCAL)
+
+    /** Paired with a new server: every run may still have to go there. */
+    suspend fun resetSync() = dao.resetSync()
+
+    /** Puts right what this phone thinks the server has; [onServer] are the ids it really has. */
+    suspend fun compareWith(onServer: Set<String>) = dao.syncStates().forEach { (uuid, state) ->
+        when {
+            uuid in onServer && state != SyncState.SYNCED.name -> markSynced(uuid)
+            uuid !in onServer && state == SyncState.SYNCED.name -> setSyncState(uuid, SyncState.PENDING)
+        }
+    }
+
+    private suspend fun setSyncState(uuid: String, state: SyncState) =
+        dao.setSyncState(uuid, state.name, System.currentTimeMillis())
 }

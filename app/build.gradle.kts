@@ -122,6 +122,7 @@ dependencies {
     implementation(libs.maplibre)
     implementation(libs.serialization.json)
     implementation(libs.play.location)
+    implementation(libs.code.scanner)
     implementation(libs.health.connect)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

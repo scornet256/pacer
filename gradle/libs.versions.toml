@@ -16,6 +16,7 @@ maplibre = "13.8.1"
 # serialization lines follow Kotlin: 1.13.x is built for Kotlin 2.5
 serialization = "1.13.0"
 play-location = "21.4.0"
+code-scanner = "16.1.0"
 cyclonedx = "3.6.1"
 health-connect = "1.1.0"
 
@@ -38,6 +39,7 @@ datastore-preferences = { module = "androidx.datastore:datastore-preferences", v
 maplibre = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 health-connect = { module = "androidx.health.connect:connect-client", version.ref = "health-connect" }
+code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "code-scanner" }
 play-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-location" }
 
 [plugins]

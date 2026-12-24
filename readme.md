@@ -47,15 +47,17 @@ Tip: set Pacer's battery use to *Unrestricted* in the app settings, so the phone
 | Precise location | Record the route and distance. Only while a run is recorded. |
 | Physical activity | Count steps for cadence and break detection. |
 | Notifications | The run notification on the lock screen. |
+| Local network | Android 17 and later, only when connecting to a server of your own: it may be in your house. |
 | Health Connect (write) | Only when sharing is turned on: exercise, route and distance. Pacer never reads health data. |
 
 ## Privacy
 
-Runs are stored on the phone. Pacer has no account and sends nothing to a server. If Android's own backup is on
-(system settings), Android also keeps a copy of your runs, routes included, and settings in your Google account.
-The only network traffic is for map tiles from [OpenFreeMap](https://openfreemap.org), and a check for the
-latest release on this repo when you open Settings. Health Connect sharing and JSON export happen only when you
-turn them on. The debug log is off by default; when on, it stays on the phone until you share it.
+Runs are stored on the phone. Pacer has no account and sends nothing to a server, unless you connect it to
+[one of your own](docs/sync.md); Google's code scanner, which is part of the phone, then reads the QR code. If
+Android's own backup is on (system settings), Android also keeps a copy of your runs, routes included, and settings
+in your Google account. All other network traffic is for map tiles from [OpenFreeMap](https://openfreemap.org), and
+a check for the latest release on this repo when you open Settings. Health Connect sharing and JSON export happen
+only when you turn them on. The debug log is off by default; when on, it stays on the phone until you share it.
 
 ## Build
 

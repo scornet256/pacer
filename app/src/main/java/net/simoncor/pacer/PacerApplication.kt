@@ -14,7 +14,9 @@ import net.simoncor.pacer.data.RunRepository
 import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.health.HealthConnect
+import net.simoncor.pacer.settings.ServerStore
 import net.simoncor.pacer.settings.SettingsRepository
+import net.simoncor.pacer.sync.ServerJob
 import net.simoncor.pacer.tracking.DebugTrace
 import net.simoncor.pacer.tracking.RunJournal
 import net.simoncor.pacer.update.Updater
@@ -24,6 +26,7 @@ class PacerApplication : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val runs: RunRepository by lazy { RunRepository(PacerDatabase.create(this).runDao()) }
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
+    val server: ServerStore by lazy { ServerStore(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -35,6 +38,7 @@ class PacerApplication : Application() {
         RunJournal.write(appScope) {
             leftBehind.forEach { recover(it) }
             shareRuns()
+            syncRuns()
         }
         // A crash during a run with the debug log on lands in that log first.
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -54,6 +58,12 @@ class PacerApplication : Application() {
     /** Sends runs that are waiting to Health Connect, apart from whatever the caller goes on with. */
     fun shareRuns() {
         appScope.launch { HealthConnect.share(this@PacerApplication, runs) }
+    }
+
+    /** Plans a sync when there is a server and something to send. */
+    suspend fun syncRuns() {
+        val paired = server.current() ?: return
+        if (!paired.refused && runs.pendingSync().isNotEmpty()) ServerJob.schedule(this)
     }
 
     /** Saves the run in [journal]; the journal stays for the next start when that fails. */

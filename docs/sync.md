@@ -1,14 +1,14 @@
 # Sync and backup format
 
-Pacer keeps everything on the phone. A server (for example `pacer.simoncor.net`) for a web dashboard and backups
-comes later; the app is already shaped for it. Today you can export all runs from Settings as a JSON file.
+Pacer keeps everything on the phone. From Settings you can export all runs as a JSON file, or connect to a server of
+your own that keeps a copy.
 
 ## Run state
 
 Every run has a UUID (`uuid`), `createdAt`, `updatedAt` and a `syncState`:
 
-- `LOCAL`: never synced (demo runs stay here).
-- `PENDING`: recorded or changed, waiting for upload.
+- `LOCAL`: not to be sent: demo runs, and runs that were deleted on the server.
+- `PENDING`: recorded or changed, waiting for upload; also without a server.
 - `SYNCED`: the server has this version.
 
 The device has a random `deviceId`, created once on first use.
@@ -53,8 +53,20 @@ Per run, one sample at the end time: `pacer_run_distance_meters`, `pacer_run_run
 `run_id` makes a new series per run. That is fine for one person (a few runs a week); for many users the server
 should keep the run documents as the source and only aggregate per-run metrics into VictoriaMetrics.
 
-## Later: the server
+## The server
 
-- `POST /api/v1/runs` with a run document, idempotent on `id`; the app marks the run `SYNCED` on 2xx.
-- The server writes the metrics to VictoriaMetrics itself, so the phone never talks to it directly.
-- Auth with a per-device token, set in Settings.
+[pacer-server](https://git.simoncor.net/golang/pacer-server) keeps the run documents and shows them on a website. It is
+optional and you run it yourself; its readme describes the API. There is no account and no password:
+
+- *Pairing.* The website shows a QR code. After the app has scanned it, the website shows 6 digits, and typing those in
+  the app gives the phone a key of its own. A browser logs in the same way, with a phone that is already paired.
+- *Sending.* `sync/ServerJob.kt` sends the `PENDING` runs after a run, or once there is a connection. The user's own
+  schedules go along. *Sync now* also compares with what the server really has.
+- *Deleting.* A run deleted on the phone stays on the server. One deleted on the website stays on the phone, and is not
+  sent again (`LOCAL`).
+- *Restoring.* Only on request, and it only adds runs that are not on the phone.
+
+The key is left out of Android's cloud backup. A new phone gets it only with a direct transfer.
+
+At home the server's name can point to an address in the local network. Android 17 asks permission for that
+(`ACCESS_LOCAL_NETWORK`), so Pacer asks for it when pairing.

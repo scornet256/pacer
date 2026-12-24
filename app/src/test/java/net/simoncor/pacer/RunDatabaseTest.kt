@@ -69,6 +69,25 @@ class RunDatabaseTest {
     }
 
     @Test
+    fun runsWaitUntilTheServerHasThem() = runBlocking {
+        val db = open("new.db")
+        val runs = RunRepository(db.runDao())
+        listOf("a", "b", "deleted").forEach { runs.save(run().copy(id = it)) }
+        runs.save(run().copy(id = "demo", isDemo = true))
+        runs.save(run().copy(id = "restored"), synced = true)
+        assertEquals(3, runs.waitingCount.first())
+        runs.markSynced("a")
+        runs.markLocal("deleted")
+        assertEquals(listOf("b"), runs.pendingSync().map { it.uuid })
+        // The server has b after all, and lost a.
+        runs.compareWith(setOf("b", "restored"))
+        assertEquals(listOf("a"), runs.pendingSync().map { it.uuid })
+        runs.resetSync()
+        assertEquals(setOf("a", "b", "deleted", "restored"), runs.pendingSync().map { it.uuid }.toSet())
+        db.close()
+    }
+
+    @Test
     fun runsWaitForHealthConnectUntilTheyAreWritten() = runBlocking {
         val db = open("new.db")
         val runs = RunRepository(db.runDao())

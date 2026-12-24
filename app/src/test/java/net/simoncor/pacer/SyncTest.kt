@@ -34,7 +34,7 @@ class SyncTest {
         }.toList()
     }
 
-    private fun detail(run: RecordedRun) = RunDetail(
+    internal fun detail(run: RecordedRun) = RunDetail(
         run = RunEntity(
             uuid = run.id,
             startTime = run.startTime,

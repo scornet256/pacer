@@ -144,6 +144,7 @@ fun SettingsScreen() {
             }
 
             SettingsCard(stringResource(R.string.settings_backup)) {
+                ServerRows(backupBusy)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.health_connect), style = MaterialTheme.typography.bodyLarge)
