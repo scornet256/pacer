@@ -2,7 +2,6 @@ package net.simoncor.pacer.ui.settings
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,12 +60,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 import net.simoncor.pacer.BuildConfig
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
@@ -79,10 +76,7 @@ import net.simoncor.pacer.settings.ClockFormat
 import net.simoncor.pacer.settings.Settings
 import net.simoncor.pacer.settings.ThemeMode
 import net.simoncor.pacer.stretch.StretchPager
-import net.simoncor.pacer.sync.ExportBundle
-import net.simoncor.pacer.sync.PacerJson
-import net.simoncor.pacer.sync.RunDocument
-import net.simoncor.pacer.sync.RunImport
+import net.simoncor.pacer.sync.Backup
 import net.simoncor.pacer.tracking.DebugTrace
 import net.simoncor.pacer.tracking.Tracking
 import net.simoncor.pacer.ui.FloatingBarClearance
@@ -112,11 +106,12 @@ fun SettingsScreen() {
     var showStretches by rememberSaveable { mutableStateOf(false) }
     val exporter =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            if (uri != null) scope.launch { exportRuns(context, app, uri) }
+            if (uri != null) Backup.export(app, uri)
         }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch { importRuns(context, app, uri) }
+        if (uri != null) Backup.import(app, uri)
     }
+    val backupBusy by Backup.busy.collectAsStateWithLifecycle()
     // Number of debug logs on the phone; re-read on pull to refresh and after toggling.
     val debugLogs = remember(refreshes, settings.debugLog) { DebugTrace.list(DebugTrace.dir(context)).size }
 
@@ -294,11 +289,17 @@ fun SettingsScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilledTonalButton(onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") }) {
+                    FilledTonalButton(
+                        enabled = !backupBusy,
+                        onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") },
+                    ) {
                         Text(stringResource(R.string.backup_export))
                     }
                     // Mail and chat apps often save attachments without the JSON type.
-                    FilledTonalButton(onClick = { importer.launch(arrayOf("application/json", "*/*")) }) {
+                    FilledTonalButton(
+                        enabled = !backupBusy,
+                        onClick = { importer.launch(arrayOf("application/json", "*/*")) },
+                    ) {
                         Text(stringResource(R.string.backup_import))
                     }
                 }
@@ -362,27 +363,6 @@ fun SettingsScreen() {
     }
 }
 
-private suspend fun importRuns(context: Context, app: PacerApplication, uri: Uri) {
-    val plan = withContext(Dispatchers.IO) {
-        runCatching {
-            val json = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-            val documents = json?.let { RunImport.read(it) } ?: return@runCatching null
-            RunImport.plan(documents, app.runs.uuids()).also { plan -> plan.runs.forEach { app.runs.save(it) } }
-        }.getOrNull()
-    }
-    val res = context.resources
-    val message = if (plan == null) {
-        context.getString(R.string.import_not_pacer)
-    } else {
-        listOfNotNull(
-            res.getQuantityString(R.plurals.import_done, plan.runs.size, plan.runs.size),
-            plan.duplicates.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.import_duplicates, it, it) },
-            plan.invalid.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.import_invalid, it, it) },
-        ).joinToString(" · ")
-    }
-    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-}
-
 private suspend fun shareDebugLog(context: Context) {
     val uri = withContext(Dispatchers.IO) { runCatching { DebugTrace.share(context) }.getOrNull() } ?: return
     val send = Intent(Intent.ACTION_SEND).apply {
@@ -392,30 +372,6 @@ private suspend fun shareDebugLog(context: Context) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(send, context.getString(R.string.debug_share_title)))
-}
-
-private suspend fun exportRuns(context: Context, app: PacerApplication, uri: Uri) {
-    val count = runCatching {
-        withContext(Dispatchers.IO) {
-            val runs = app.runs.allDetails().map { RunDocument.from(it) }
-            val bundle = ExportBundle(
-                exportedAt = Instant.now().toString(),
-                deviceId = app.settings.deviceId(),
-                appVersion = BuildConfig.VERSION_NAME,
-                runs = runs,
-            )
-            context.contentResolver.openOutputStream(uri)?.use {
-                it.write(PacerJson.encodeToString(bundle).toByteArray())
-            } ?: error("no output stream")
-            runs.size
-        }
-    }.getOrNull()
-    val message = if (count != null) {
-        context.resources.getQuantityString(R.plurals.backup_done, count, count)
-    } else {
-        context.getString(R.string.backup_failed)
-    }
-    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

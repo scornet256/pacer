@@ -1,9 +1,14 @@
 package net.simoncor.pacer
 
-import android.app.Application
-import android.database.sqlite.SQLiteDatabase
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -20,16 +25,25 @@ import net.simoncor.pacer.tracking.Fix
 import net.simoncor.pacer.tracking.RunTracker
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
-// A plain Application: Pacer's own loads the native map library.
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [35])
+/** The real Room code on a real SQLite, on the JVM: the driver replaces Android's own database classes. */
 class RunDatabaseTest {
-    private val context get() = RuntimeEnvironment.getApplication()
+    private val dir = Files.createTempDirectory("db").toFile()
+
+    /** The little of Android that Room asks for. */
+    private val context = object : ContextWrapper(null) {
+        override fun getApplicationContext(): Context = this
+
+        override fun getSystemService(name: String): Any? = null
+
+        override fun getDatabasePath(name: String): File = File(dir, name)
+    }
+
+    private fun open(name: String): PacerDatabase = Room.databaseBuilder(context, PacerDatabase::class.java, name)
+        .setDriver(BundledSQLiteDriver())
+        .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+        .setQueryCoroutineContext(Dispatchers.IO)
+        .build()
 
     private fun run(): RecordedRun {
         val tracker = RunTracker(startTime = 0)
@@ -43,7 +57,7 @@ class RunDatabaseTest {
 
     @Test
     fun savingTheSameRunTwiceKeepsOne() = runBlocking {
-        val db = Room.inMemoryDatabaseBuilder(context, PacerDatabase::class.java).build()
+        val db = open("new.db")
         val runs = RunRepository(db.runDao())
         val run = run()
         val id = runs.save(run)
@@ -60,9 +74,8 @@ class RunDatabaseTest {
         val schemas = File("schemas/net.simoncor.pacer.data.PacerDatabase").listFiles().orEmpty()
         val newest = schemas.maxOf { it.nameWithoutExtension.toInt() }
         for (version in 1 until newest) {
-            val file = context.getDatabasePath("v$version.db").apply { parentFile?.mkdirs() }
-            create(file, version)
-            val db = Room.databaseBuilder(context, PacerDatabase::class.java, file.name).build()
+            create(File(dir, "v$version.db"), version)
+            val db = open("v$version.db")
             val run = runBlocking { RunRepository(db.runDao()).runs.first().single() }
             assertEquals("from version $version", "old-run", run.uuid)
             assertEquals(false, run.barometer)
@@ -73,7 +86,7 @@ class RunDatabaseTest {
     private fun create(file: File, version: Int) {
         val schema = File("schemas/net.simoncor.pacer.data.PacerDatabase/$version.json").readText()
         val database = Json.parseToJsonElement(schema).jsonObject["database"]!!.jsonObject
-        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+        BundledSQLiteDriver().open(file.path).use { db ->
             database["entities"]!!.jsonArray.map { it.jsonObject }.forEach { entity ->
                 val table = entity["tableName"]!!.jsonPrimitive.content
                 val indices = entity["indices"]?.jsonArray.orEmpty().map { it.jsonObject }
@@ -87,7 +100,7 @@ class RunDatabaseTest {
                     "breakCount, isDemo, createdAt, updatedAt, syncState) " +
                     "VALUES ('old-run', 0, 1000, 1, 0, 1000, 0, 0, 0, 0, 0, 'LOCAL')",
             )
-            db.version = version
+            db.execSQL("PRAGMA user_version = $version")
         }
     }
 }

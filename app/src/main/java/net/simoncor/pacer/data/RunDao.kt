@@ -21,8 +21,11 @@ interface RunDao {
     @Query("SELECT * FROM segments WHERE runId = :runId ORDER BY segmentIndex")
     suspend fun segments(runId: Long): List<SegmentEntity>
 
-    @Query("SELECT * FROM runs ORDER BY startTime")
-    suspend fun allRuns(): List<RunEntity>
+    @Query("SELECT * FROM runs WHERE id = :id")
+    suspend fun run(id: Long): RunEntity?
+
+    @Query("SELECT id FROM runs ORDER BY startTime")
+    suspend fun ids(): List<Long>
 
     @Query("SELECT uuid FROM runs")
     suspend fun uuids(): List<String>

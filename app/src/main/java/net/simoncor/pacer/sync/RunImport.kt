@@ -1,46 +1,103 @@
 package net.simoncor.pacer.sync
 
+import java.io.InputStream
 import java.time.Instant
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.descriptors.element
+import kotlinx.serialization.encoding.CompositeDecoder
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.decodeStructure
+import kotlinx.serialization.json.decodeFromStream
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
 import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.TrackPoint
 
-/** Reads an export (or a single run document) back into runs: the inverse of the JSON export. */
+/** Reads an export (or a single run document) back into runs, one at a time: the inverse of [RunExport]. */
+@OptIn(ExperimentalSerializationApi::class)
 object RunImport {
-    /** What an import will do: the runs to save, and how many were skipped. */
-    data class Plan(val runs: List<RecordedRun>, val duplicates: Int, val invalid: Int)
+    /** What an import did. [complete] is false when the file broke off or went bad after some runs. */
+    data class Result(val imported: Int, val duplicates: Int, val invalid: Int, val complete: Boolean)
 
     /**
-     * The run documents in [json]: a full export (`pacer.export/v1`) or one run (`pacer.run/v1`).
-     * Null when it is not a Pacer file.
+     * Passes the runs in a full export (`pacer.export/v1`) or a single run document (`pacer.run/v1`) to [save], leaving
+     * out runs whose id is in [existingIds] and runs that do not convert; nothing is overwritten. [open] is called
+     * twice: first for the kind of file, then for the runs. Null when it is not a Pacer file.
      */
-    fun read(json: String): List<RunDocument>? = runCatching {
-        val root = PacerJson.parseToJsonElement(json).jsonObject
-        when (root.schema()?.substringBefore('/')) {
-            "pacer.export" -> PacerJson.decodeFromJsonElement(ExportBundle.serializer(), root).runs
-            "pacer.run" -> listOf(PacerJson.decodeFromJsonElement(RunDocument.serializer(), root))
-            else -> null
-        }
-    }.getOrNull()
-
-    /** Skips runs already on the phone (same id) and runs that do not convert; never overwrites. */
-    fun plan(documents: List<RunDocument>, existingIds: Set<String>): Plan {
+    fun read(open: () -> InputStream, existingIds: Set<String>, save: (RecordedRun) -> Unit): Result? {
         val seen = existingIds.toMutableSet()
+        var imported = 0
         var duplicates = 0
         var invalid = 0
-        val runs = documents.mapNotNull { doc ->
-            when {
-                doc.id in seen -> null.also { duplicates++ }
-                else -> toRecordedRun(doc)?.also { seen += doc.id } ?: null.also { invalid++ }
+        fun add(doc: RunDocument) {
+            val run = if (doc.id in seen) null.also { duplicates++ } else toRecordedRun(doc) ?: null.also { invalid++ }
+            if (run != null) {
+                save(run)
+                seen += doc.id
+                imported++
             }
         }
-        return Plan(runs, duplicates, invalid)
+        val complete = try {
+            when (open().use { schemaOf(it) }?.substringBefore('/')) {
+                "pacer.export" -> open().use { PacerJson.decodeFromStream(ExportRuns(::add), it) }
+                "pacer.run" -> add(open().use { PacerJson.decodeFromStream(RunDocument.serializer(), it) })
+                else -> return null
+            }
+            true
+        } catch (ignored: SerializationException) {
+            false
+        }
+        return Result(imported, duplicates, invalid, complete)
+    }
+
+    /** The kind of file. Reads no further than that, so damage later in the file does not matter here. */
+    private fun schemaOf(input: InputStream): String? {
+        var schema: String? = null
+        val stopAtSchema = object : DeserializationStrategy<Unit> {
+            override val descriptor = buildClassSerialDescriptor("Schema") { element<String>("schema") }
+
+            override fun deserialize(decoder: Decoder) = decoder.decodeStructure(descriptor) {
+                while (decodeElementIndex(descriptor) != CompositeDecoder.DECODE_DONE) {
+                    schema = decodeStringElement(descriptor, 0)
+                    throw SerializationException("found it")
+                }
+            }
+        }
+        try {
+            PacerJson.decodeFromStream(stopAtSchema, input)
+        } catch (ignored: SerializationException) {
+            // Either the stop above or not JSON, and then there is no schema.
+        }
+        return schema
+    }
+
+    /** Hands each run of an export to [onRun] as soon as it is read, instead of building a list. */
+    private class ExportRuns(private val onRun: (RunDocument) -> Unit) : DeserializationStrategy<Unit> {
+        private val run = RunDocument.serializer()
+        private val runs = object : DeserializationStrategy<Unit> {
+            override val descriptor = ListSerializer(run).descriptor
+
+            override fun deserialize(decoder: Decoder) = decoder.decodeStructure(descriptor) {
+                while (true) {
+                    val index = decodeElementIndex(descriptor)
+                    if (index == CompositeDecoder.DECODE_DONE) break
+                    onRun(decodeSerializableElement(descriptor, index, run))
+                }
+            }
+        }
+
+        override val descriptor = buildClassSerialDescriptor("ExportRuns") { element("runs", runs.descriptor) }
+
+        override fun deserialize(decoder: Decoder) = decoder.decodeStructure(descriptor) {
+            while (decodeElementIndex(descriptor) != CompositeDecoder.DECODE_DONE) {
+                decodeSerializableElement(descriptor, 0, runs)
+            }
+        }
     }
 
     /** The run in [doc], or null when its track columns do not line up or its times do not parse. */
@@ -89,6 +146,4 @@ object RunImport {
             barometer = doc.barometer,
         )
     }.getOrNull()
-
-    private fun JsonObject.schema() = this["schema"]?.jsonPrimitive?.contentOrNull
 }

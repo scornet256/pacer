@@ -71,9 +71,7 @@ android {
     }
 
     testOptions {
-        // The database tests run on Robolectric.
-        unitTests.isIncludeAndroidResources = true
-        // android.util.Log does nothing in the plain JVM tests.
+        // android.util.Log and the like do nothing in the tests.
         unitTests.isReturnDefaultValues = true
     }
 
@@ -127,5 +125,6 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
-    testImplementation(libs.robolectric)
+    // SQLite for the database tests; only the library itself, Room brings the rest.
+    testImplementation(libs.sqlite.bundled.jvm) { isTransitive = false }
 }

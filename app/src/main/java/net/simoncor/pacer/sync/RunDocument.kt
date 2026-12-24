@@ -110,16 +110,6 @@ data class RunDocument(
     }
 }
 
-/** A full backup: every run on the device. */
-@Serializable
-data class ExportBundle(
-    val schema: String = "pacer.export/v1",
-    val exportedAt: String,
-    val deviceId: String,
-    val appVersion: String,
-    val runs: List<RunDocument>,
-)
-
 val PacerJson = Json {
     encodeDefaults = true
     explicitNulls = false

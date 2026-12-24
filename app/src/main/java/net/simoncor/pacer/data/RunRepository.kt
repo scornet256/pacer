@@ -84,8 +84,10 @@ class RunRepository(private val dao: RunDao) {
 
     suspend fun delete(ids: Collection<Long>) = dao.deleteRuns(ids.toList())
 
-    /** Every run with its track, oldest first; for export and backup. */
-    suspend fun allDetails(): List<RunDetail> = dao.allRuns().map { detail(it) }
+    suspend fun detail(id: Long): RunDetail? = dao.run(id)?.let { detail(it) }
+
+    /** Oldest first; an export reads the runs one by one. */
+    suspend fun ids(): List<Long> = dao.ids()
 
     /** The ids of all runs on the phone, to skip duplicates on import. */
     suspend fun uuids(): Set<String> = dao.uuids().toSet()

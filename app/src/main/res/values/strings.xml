@@ -134,6 +134,8 @@
     </plurals>
     <string name="backup_import">Import runs</string>
     <string name="import_not_pacer">Not a Pacer export</string>
+    <string name="import_failed">Import failed</string>
+    <string name="import_incomplete">the rest of the file is damaged</string>
     <plurals name="import_done">
         <item quantity="one">Imported %d run</item>
         <item quantity="other">Imported %d runs</item>

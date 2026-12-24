@@ -7,7 +7,8 @@ activity-compose = "1.13.1"
 lifecycle = "2.11.1"
 compose-bom = "2026.12.00"
 junit = "4.13.2"
-robolectric = "4.18.1"
+# the version Room uses
+sqlite = "2.6.2"
 ksp = "2.3.16"
 room = "2.8.5"
 datastore = "1.3.0"
@@ -29,7 +30,7 @@ compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview"
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 junit = { module = "junit:junit", version.ref = "junit" }
-robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+sqlite-bundled-jvm = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqlite" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
