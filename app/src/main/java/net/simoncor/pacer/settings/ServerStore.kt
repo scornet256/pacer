@@ -28,6 +28,8 @@ class ServerStore(private val context: Context) {
     private val name = stringPreferencesKey("name")
     private val lastSync = longPreferencesKey("last_sync")
     private val refused = booleanPreferencesKey("refused")
+    private val formerBase = stringPreferencesKey("former_base")
+    private val formerKey = stringPreferencesKey("former_key")
 
     /** Null when no server is paired. */
     val server: Flow<Server?> = context.serverStore.data.map { p ->
@@ -41,6 +43,16 @@ class ServerStore(private val context: Context) {
     }
 
     suspend fun current(): Server? = server.first()
+
+    /** The key for the server at [address]; after disconnecting that is the old one, which leads back to the same runs. */
+    suspend fun keyFor(address: String): String? {
+        val p = context.serverStore.data.first()
+        return when (address) {
+            p[base] -> p[key]?.takeIf { p[refused] != true }
+            p[formerBase] -> p[formerKey]
+            else -> null
+        }
+    }
 
     suspend fun set(server: Server) = context.serverStore.edit {
         it.clear()
@@ -56,5 +68,14 @@ class ServerStore(private val context: Context) {
 
     suspend fun setRefused() = context.serverStore.edit { it[refused] = true }
 
-    suspend fun clear() = context.serverStore.edit { it.clear() }
+    /** Disconnects, but remembers the way back. */
+    suspend fun leave() = context.serverStore.edit {
+        val from = it[base]
+        val old = it[key]
+        it.clear()
+        if (from != null && old != null) {
+            it[formerBase] = from
+            it[formerKey] = old
+        }
+    }
 }

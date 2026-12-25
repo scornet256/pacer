@@ -60,7 +60,12 @@ should keep the run documents as the source and only aggregate per-run metrics i
 optional and you run it yourself; its readme describes the API. There is no account and no password:
 
 - *Pairing.* The website shows a QR code. After the app has scanned it, the website shows 6 digits, and typing those in
-  the app gives the phone a key of its own. A browser logs in the same way, with a phone that is already paired.
+  the app gives the phone a key of its own. A phone that is new to the server gets a space there with only its own
+  runs, and the browser is logged in to it. After that, scanning the code logs a browser in.
+- *A second phone.* The code in the settings of the website connects another phone to the same runs. Each phone sends
+  what it has; *Restore* gets the runs of the other.
+- *Disconnecting.* The phone keeps its old key, which does nothing but lead back to the same runs when the code is
+  scanned again. A phone that is removed on the website cannot come back that way.
 - *Sending.* `sync/ServerJob.kt` sends the `PENDING` runs after a run, or once there is a connection. The user's own
   schedules go along. *Sync now* also compares with what the server really has.
 - *Deleting.* A run deleted on the phone stays on the server. One deleted on the website stays on the phone, and is not

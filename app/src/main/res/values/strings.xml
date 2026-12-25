@@ -213,7 +213,7 @@
     <string name="server_not_a_code">That is not the QR code of a Pacer server</string>
     <string name="server_another">That is another server. Disconnect from this one first.</string>
     <string name="server_already">This phone is already connected</string>
-    <string name="server_not_paired">Connect this phone first, in the settings of the website</string>
+    <string name="server_not_paired">This server only lets in phones that are connected in its settings</string>
     <string name="server_expired">That code has expired. Get a new one on the website.</string>
     <string name="server_unreachable">The server cannot be reached</string>
     <string name="server_failed">The server did not accept that</string>
@@ -237,7 +237,7 @@
         <item quantity="other">Restored %d runs</item>
     </plurals>
     <string name="server_disconnect_title">Disconnect from %1$s?</string>
-    <string name="server_disconnect_text">New runs stay on this phone only. Runs on the server stay there, and browsers this phone logged in are logged out.</string>
+    <string name="server_disconnect_text">New runs stay on this phone only. Runs on the server stay there: scan its QR code again to come back to them. Browsers this phone logged in are logged out.</string>
     <string name="backup_export">Export runs</string>
     <plurals name="backup_done">
         <item quantity="one">Exported %1$d run</item>

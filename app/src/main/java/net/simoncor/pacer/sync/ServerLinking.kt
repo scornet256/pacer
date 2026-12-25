@@ -65,9 +65,9 @@ object ServerLinking {
         _ask.value = now.copy(busy = true)
         app.appScope.launch {
             try {
-                ServerSync.confirm(app, now.link, now.scan, code)
+                val connected = ServerSync.confirm(app, now.link, now.scan, code)
                 _ask.value = null
-                if (now.scan.isLogin) say(app, R.string.server_logged_in) else Backup.sync(app)
+                if (connected) Backup.sync(app) else say(app, R.string.server_logged_in)
             } catch (e: IOException) {
                 Log.w("Pacer", "Confirming a server code failed", e)
                 if (e is ServerException && e.error == "wrong_code") {

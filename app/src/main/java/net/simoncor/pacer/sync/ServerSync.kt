@@ -74,17 +74,17 @@ object ServerSync {
     /** After the QR code of [link] was scanned: what it is for, and a ticket to confirm it with. */
     suspend fun scan(app: PacerApplication, link: ServerLink): Scan = withContext(Dispatchers.IO) {
         // The key goes to its own server only, whatever address is in a QR code.
-        val key = app.server.current()?.takeIf { it.base == link.base && !it.refused }?.key
-        ServerClient(link.base, key).scan(link.token)
+        ServerClient(link.base, app.server.keyFor(link.base)).scan(link.token)
     }
 
-    /** Sends the typed [code]. After pairing, this phone has a server. */
-    suspend fun confirm(app: PacerApplication, link: ServerLink, scan: Scan, code: String) =
+    /** Sends the typed [code]. Returns whether that connected this phone; if not, it only logged a browser in. */
+    suspend fun confirm(app: PacerApplication, link: ServerLink, scan: Scan, code: String): Boolean =
         withContext(Dispatchers.IO) {
-            val key = app.server.current()?.takeIf { it.base == link.base && !it.refused }?.key
+            val key = app.server.keyFor(link.base)
             val done = ServerClient(link.base, key).confirm(scan.ticket, code, phoneName(app))
-            if (scan.isLogin) return@withContext
-            val newKey = done.key ?: throw IOException("the server gave no key")
+            if (scan.isLogin && app.server.current()?.refused == false) return@withContext false
+            // Without a new key the server never heard that this phone disconnected, so the old one still works.
+            val newKey = done.key ?: key ?: throw IOException("the server gave no key")
             app.server.set(Server(link.base, newKey, done.server))
             // Another server may miss runs that the last one had.
             app.runs.resetSync()
@@ -93,9 +93,10 @@ object ServerSync {
             } catch (e: IOException) {
                 Log.w(TAG, "The schedules on the server were not read", e)
             }
+            true
         }
 
-    /** Forgets the server, and makes it forget this phone when it can be reached. */
+    /** Ends the connection, and tells the server when it can be reached. Scanning its QR code again brings it back. */
     suspend fun disconnect(app: PacerApplication) = lock.withLock {
         withContext(Dispatchers.IO) {
             val server = app.server.current() ?: return@withContext
@@ -104,7 +105,7 @@ object ServerSync {
             } catch (e: IOException) {
                 Log.w(TAG, "The server still lists this phone", e)
             }
-            app.server.clear()
+            app.server.leave()
         }
     }
 
