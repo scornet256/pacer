@@ -92,3 +92,27 @@ A tag `vX.Y.Z` builds the signed release APK in Woodpecker and publishes a relea
 - `pacer-vX.Y.Z-sbom.spdx.json`: the same SBOM converted to SPDX by syft
 
 Dependency updates come from Renovate.
+
+## Thanks
+
+![Thanks to the projects below](docs/thanks.svg)
+
+Pacer stands on the work of others. If you like it, have a look at them too:
+
+- [Open-Meteo](https://open-meteo.com): free weather data for everyone (CC BY 4.0)
+- [OpenStreetMap](https://www.openstreetmap.org/copyright): the map itself, made by its contributors (ODbL)
+- [OpenFreeMap](https://openfreemap.org): hosts the map tiles, free and without a key
+- [MapLibre](https://maplibre.org): draws the maps (BSD)
+- [Kotlin](https://kotlinlang.org) and [Jetpack Compose](https://developer.android.com/compose): what the app is built with
+
+## Licence
+
+Copyright © 2026 Simon Cornet. Free software under the [GNU GPL](LICENSE), version 3 or later: use it, change it and
+share it. Whoever shares it, changed or not, has to give the source code along under the same licence.
+
+Additional permission under section 7 of the GNU GPL version 3: if you modify this program, or any covered work, by
+linking or combining it with Google Play services or ML Kit libraries (or a modified version of those libraries), the
+licensors of this program grant you additional permission to convey the resulting work.
+
+The licence is for the code, not for the name Pacer or its logo: please give a fork a name and logo of its own.
+Contributions are welcome, and fall under the same licence and permission.
