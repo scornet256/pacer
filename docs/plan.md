@@ -281,7 +281,7 @@ Notes from the build:
 
 - **Debug log** (2026-12-16, v0.9.0): an opt-in JSON Lines trace per run, shared through the share sheet; see
   [debug-log.md](debug-log.md). Phase B, receiving traces and runs on pacer.simoncor.net, is still to be decided.
-- **Import**: Settings > Import runs reads an export (or a single run document) back; runs already on the phone
+- **Import**: Settings > Import data reads an export (or a single run document) back; runs already on the phone
   (same id) are skipped, never overwritten.
 - **Health Connect** (opt-in in Settings): finished runs are written as a running session with route and
   segments, plus distance. Google Fit reads them from there; the Google Fit APIs themselves are retired. Pacer

@@ -136,7 +136,7 @@
         <item quantity="one">%d log kept, newest is shared</item>
         <item quantity="other">%d logs kept, newest is shared</item>
     </plurals>
-    <string name="backup_import">Import runs</string>
+    <string name="backup_import">Import data</string>
     <string name="import_not_pacer">Not a Pacer export</string>
     <string name="import_failed">Import failed</string>
     <string name="import_incomplete">the rest of the file is damaged</string>
@@ -191,7 +191,7 @@
     <string name="stretch_tips_hint">Six stretches with an animation, for before or after a run.</string>
     <string name="stretch_preview">Show the stretches</string>
     <string name="settings_backup">Backup and sync</string>
-    <string name="backup_hint">You can also export all runs as a JSON file and import it again, on this phone or another.</string>
+    <string name="backup_hint">An export is one JSON file with all runs and your units. Importing adds the runs that are not on this phone yet.</string>
     <string name="server">Pacer server</string>
     <string name="server_hint">Keeps a copy of your runs on your own server, and shows them on its website. Open that website, and scan its QR code to connect.</string>
     <string name="server_scan">Scan the QR code</string>
@@ -250,7 +250,7 @@
     </plurals>
     <string name="server_disconnect_title">Disconnect from %1$s?</string>
     <string name="server_disconnect_text">New runs stay on this phone only. Runs on the server stay there: scan its QR code again to come back to them. Browsers this phone logged in are logged out.</string>
-    <string name="backup_export">Export runs</string>
+    <string name="backup_export">Export data</string>
     <plurals name="backup_done">
         <item quantity="one">Exported %1$d run</item>
         <item quantity="other">Exported %1$d runs</item>
