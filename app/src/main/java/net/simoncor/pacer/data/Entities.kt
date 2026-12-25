@@ -34,6 +34,8 @@ data class RunEntity(
     @ColumnInfo(defaultValue = "0") val barometer: Boolean = false,
     /** Recorded with sharing on, and not in Health Connect yet. Added in database version 5. */
     @ColumnInfo(defaultValue = "0") val healthPending: Boolean = false,
+    /** As JSON (see [net.simoncor.pacer.domain.Weather]); null until it was looked up. Added in database version 6. */
+    val weather: String? = null,
 ) {
     val totalDistanceM: Double get() = runDistanceM + walkDistanceM
     val durationMs: Long get() = endTime - startTime

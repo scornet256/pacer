@@ -144,6 +144,7 @@ object RunImport {
             schedule = doc.schedule,
             plan = doc.plan,
             barometer = doc.barometer,
+            weather = doc.weather,
         )
     }.getOrNull()
 }

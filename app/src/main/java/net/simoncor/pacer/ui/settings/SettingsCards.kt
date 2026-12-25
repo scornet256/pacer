@@ -120,6 +120,17 @@ internal fun UnitsCard(settings: Settings, save: Save) {
             },
             onSelect = { save { setDateOrder(it) } },
         )
+        Text(
+            stringResource(R.string.settings_temperature),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Choice(
+            options = listOf(false, true),
+            selected = settings.fahrenheit,
+            label = { stringResource(if (it) R.string.temperature_f else R.string.temperature_c) },
+            onSelect = { save { setFahrenheit(it) } },
+        )
     }
 }
 
@@ -140,6 +151,21 @@ internal fun RunningCard(settings: Settings, save: Save, onShowStretches: () -> 
             Switch(
                 checked = settings.autoBreaks,
                 onCheckedChange = { save { setAutoBreaks(it) } },
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_weather), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.settings_weather_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Switch(
+                checked = settings.weather,
+                onCheckedChange = { save { setWeather(it) } },
             )
         }
         Column {

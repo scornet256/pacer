@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 enum class Units { METRIC, IMPERIAL }
@@ -32,6 +33,7 @@ data class Formatter(
     val speedDisplay: SpeedDisplay = SpeedDisplay.PACE,
     val use24h: Boolean = true,
     val dateOrder: DateOrder = DateOrder.DAY,
+    val fahrenheit: Boolean = false,
 ) {
     /** One kilometre or one mile, in metres. */
     val unitMeters: Double get() = if (units == Units.METRIC) 1000.0 else 1609.344
@@ -46,6 +48,12 @@ data class Formatter(
     /** Heights: whole metres, or feet in imperial. */
     fun height(meters: Double): String =
         if (units == Units.METRIC) "%.0f m".format(meters) else "%.0f ft".format(meters / 0.3048)
+
+    fun temperature(celsius: Double): String =
+        if (fahrenheit) "${(celsius * 9 / 5 + 32).roundToInt()} °F" else "${celsius.roundToInt()} °C"
+
+    fun wind(kmh: Double): String =
+        if (units == Units.METRIC) "${kmh.roundToInt()} km/h" else "${(kmh / 1.609344).roundToInt()} mph"
 
     /** Pace (min per km/mi) or speed (km/h, mph), depending on [speedDisplay]. */
     fun pace(meters: Double, millis: Long): String {

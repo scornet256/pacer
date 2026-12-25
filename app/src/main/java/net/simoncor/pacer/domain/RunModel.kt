@@ -40,6 +40,8 @@ data class RecordedRun(
     val plan: Schedule? = null,
     /** Elevation came from the barometer (anchored to GPS); false means GPS only, and less accurate. */
     val barometer: Boolean = false,
+    /** Known already when the run comes from a file or the server. */
+    val weather: Weather? = null,
 ) {
     val runDistanceM: Double get() = segments.filter { it.type == SegmentType.RUN }.sumOf { it.distanceM }
     val walkDistanceM: Double get() = segments.filter { it.type == SegmentType.WALK }.sumOf { it.distanceM }

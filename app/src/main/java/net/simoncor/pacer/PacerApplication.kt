@@ -17,6 +17,7 @@ import net.simoncor.pacer.health.HealthConnect
 import net.simoncor.pacer.settings.ServerStore
 import net.simoncor.pacer.settings.SettingsRepository
 import net.simoncor.pacer.sync.ServerJob
+import net.simoncor.pacer.sync.WeatherLookup
 import net.simoncor.pacer.tracking.DebugTrace
 import net.simoncor.pacer.tracking.RunJournal
 import net.simoncor.pacer.update.Updater
@@ -27,6 +28,7 @@ class PacerApplication : Application() {
     val runs: RunRepository by lazy { RunRepository(PacerDatabase.create(this).runDao()) }
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
     val server: ServerStore by lazy { ServerStore(this) }
+    private val weather by lazy { WeatherLookup(runs) }
 
     override fun onCreate() {
         super.onCreate()
@@ -58,6 +60,11 @@ class PacerApplication : Application() {
     /** Sends runs that are waiting to Health Connect, apart from whatever the caller goes on with. */
     fun shareRuns() {
         appScope.launch { HealthConnect.share(this@PacerApplication, runs) }
+    }
+
+    /** Looks up the weather of runs that have none yet, unless that is turned off. */
+    fun addWeather() {
+        appScope.launch(Dispatchers.IO) { if (settings.settings.first().weather) weather.fill() }
     }
 
     /** Plans a sync when there is a server and something to send. */

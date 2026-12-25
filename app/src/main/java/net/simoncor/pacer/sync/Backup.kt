@@ -66,6 +66,7 @@ object Backup {
                 save = { run -> runBlocking { app.runs.save(run) } },
             )
             app.syncRuns()
+            app.addWeather()
             if (result == null) app.getString(R.string.import_not_pacer) else message(app, result)
         } catch (e: IOException) {
             failed(app, e, R.string.import_failed)
@@ -91,6 +92,7 @@ object Backup {
     fun restore(app: PacerApplication) = start(app) {
         server(app, R.string.server_restore_failed) {
             val count = ServerSync.restore(app)
+            app.addWeather()
             app.resources.getQuantityString(R.plurals.server_restored, count, count)
         }
     }

@@ -18,13 +18,15 @@ The device has a random `deviceId`, created once on first use.
 The backup and source of truth on the server. One JSON document per run, in `sync/RunDocument.kt`:
 
 - `id`, `startTime`, `endTime` (ISO 8601), `name`, `demo`.
+- `weather`, once it was looked up: `code` (WMO 4677), `tempC`, `windKmh`, `windFrom` (degrees), `day`.
 - `summary`: `distanceM`, `runDistanceM`, `walkDistanceM`, `durationS`, `movingS`, `breakS`, `breaks`.
 - `segments`: `index`, `type` (`RUN`, `WALK`, `STAND`), `startTime`, `endTime`, `distanceM`, `auto`.
 - `track`: columns of equal length, not a list of objects, so a 1-hour run stays small: `t` (ms since start),
   `lat`, `lon`, `accuracyM`, `speedMps`, `segment`, and optional `altitudeM`, `cadenceSpm`.
 
 An export file is a `pacer.export/v1` bundle: `exportedAt`, `deviceId`, `appVersion`, `units` and `runs`. The
-`units` (`imperial`, `speed`, `h12`, `date`) are the choices from Settings; a server that imports the file takes them over.
+`units` (`imperial`, `speed`, `h12`, `date`, `fahrenheit`) are the choices from Settings; a server that imports the
+file takes them over.
 
 Settings > Import data reads an export bundle (`pacer.export/v1`) or one run document back (`sync/RunImport.kt`).
 The run id decides: a run already on the phone is skipped.

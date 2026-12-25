@@ -411,6 +411,7 @@ class TrackingService : Service() {
             Tracking.finished(Finished.Saved(id))
             app.shareRuns()
             app.syncRuns()
+            app.addWeather()
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

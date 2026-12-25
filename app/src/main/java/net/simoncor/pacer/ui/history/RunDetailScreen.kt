@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.simoncor.pacer.PacerApplication
@@ -52,6 +54,7 @@ import net.simoncor.pacer.domain.RunSeries
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Split
+import net.simoncor.pacer.domain.Weather
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.common.currentLocale
 
@@ -63,6 +66,9 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
         val run = app.runs.detail(runId) ?: return@produceState
         value = withContext(Dispatchers.Default) { RunDetails.of(run, unitM) }
     }
+
+    val weather by remember(runId) { app.runs.weather(runId) }.collectAsStateWithLifecycle(null)
+    LaunchedEffect(runId) { app.addWeather() }
 
     // The moment picked in the graphs.
     var cursor by remember(runId) { mutableStateOf<Long?>(null) }
@@ -94,13 +100,19 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
             }
-            if (d != null) DetailBody(d, mark, { cursor }, { cursor = it })
+            if (d != null) DetailBody(d, weather, mark, { cursor }, { cursor = it })
         }
     }
 }
 
 @Composable
-private fun DetailBody(detail: RunDetails, mark: () -> LatLon?, cursor: () -> Long?, onCursor: (Long) -> Unit) {
+private fun DetailBody(
+    detail: RunDetails,
+    weather: Weather?,
+    mark: () -> LatLon?,
+    cursor: () -> Long?,
+    onCursor: (Long) -> Unit,
+) {
     val format = LocalFormatter.current
     val run = detail.run
 
@@ -123,6 +135,7 @@ private fun DetailBody(detail: RunDetails, mark: () -> LatLon?, cursor: () -> Lo
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (weather != null) WeatherLine(weather, format)
         }
 
         val steps = detail.steps
@@ -191,6 +204,7 @@ private fun DetailBody(detail: RunDetails, mark: () -> LatLon?, cursor: () -> Lo
                 splits.forEach { SplitRow(it, format, unitM, fastest) }
             }
         }
+        if (weather != null) WeatherSource()
         Spacer(Modifier.height(8.dp))
     }
 }

@@ -5,7 +5,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import net.simoncor.pacer.data.RunDetail
+import net.simoncor.pacer.data.RunRepository
 import net.simoncor.pacer.domain.Schedule
+import net.simoncor.pacer.domain.Weather
 
 /**
  * The wire and backup format of a run: everything needed to rebuild it on another device or
@@ -24,6 +26,8 @@ data class RunDocument(
     val plan: Schedule? = null,
     /** Elevation from the barometer; false (or absent, before v0.18.0) is GPS only. */
     val barometer: Boolean = false,
+    /** Absent until it was looked up. */
+    val weather: Weather? = null,
     val summary: Summary,
     val segments: List<SegmentDoc>,
     val track: Track,
@@ -81,6 +85,7 @@ data class RunDocument(
                 schedule = run.schedule,
                 plan = run.plan?.let { runCatching { PacerJson.decodeFromString<Schedule>(it) }.getOrNull() },
                 barometer = run.barometer,
+                weather = RunRepository.weatherOf(run.weather),
                 summary = Summary(
                     distanceM = run.totalDistanceM,
                     runDistanceM = run.runDistanceM,

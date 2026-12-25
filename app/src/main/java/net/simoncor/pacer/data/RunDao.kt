@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 
 data class RunSyncState(val uuid: String, val syncState: String)
 
+/** When and where to look up the weather for. */
+data class RunMoment(val id: Long, val startTime: Long, val endTime: Long, val lat: Double, val lon: Double)
+
 @Dao
 interface RunDao {
     @Query("SELECT * FROM runs ORDER BY startTime DESC")
@@ -52,6 +55,19 @@ interface RunDao {
 
     @Query("UPDATE runs SET healthPending = 0")
     suspend fun clearHealthPending()
+
+    /** Newest first; runs without a route are left out. */
+    @Query(
+        "SELECT runs.id, startTime, endTime, lat, lon FROM runs JOIN track_points ON track_points.id = " +
+            "(SELECT MIN(id) FROM track_points WHERE runId = runs.id) WHERE weather IS NULL ORDER BY startTime DESC",
+    )
+    suspend fun withoutWeather(): List<RunMoment>
+
+    @Query("UPDATE runs SET weather = :weather WHERE id = :id")
+    suspend fun setWeather(id: Long, weather: String)
+
+    @Query("SELECT weather FROM runs WHERE id = :id")
+    fun observeWeather(id: Long): Flow<String?>
 
     @Query("SELECT COUNT(*) FROM runs WHERE isDemo = 1")
     fun observeDemoCount(): Flow<Int>

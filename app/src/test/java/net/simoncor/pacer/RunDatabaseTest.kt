@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -21,6 +22,10 @@ import net.simoncor.pacer.domain.Geo
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
 import net.simoncor.pacer.domain.Schedule
+import net.simoncor.pacer.domain.Weather
+import net.simoncor.pacer.sync.RunDocument
+import net.simoncor.pacer.sync.RunImport
+import net.simoncor.pacer.sync.WeatherLookup
 import net.simoncor.pacer.tracking.Fix
 import net.simoncor.pacer.tracking.RunTracker
 import org.junit.Assert.assertEquals
@@ -96,6 +101,31 @@ class RunDatabaseTest {
         assertEquals(listOf(shared), runs.healthPending())
         runs.setHealthWritten(shared)
         assertEquals(emptyList<Long>(), runs.healthPending())
+        db.close()
+    }
+
+    @Test
+    fun weatherIsLookedUpOncePerRun() = runBlocking {
+        val db = open("new.db")
+        val runs = RunRepository(db.runDao())
+        val known = Weather(3, 6.0, 12.0, 200, day = true)
+        val id = runs.save(run().copy(id = "a", startTime = 3000))
+        val odd = runs.save(run().copy(id = "odd", startTime = 2000))
+        val imported = runs.save(run().copy(id = "b", weather = known))
+        var asked = 0
+        var online = false
+        val lookup = WeatherLookup(runs) { _, at ->
+            asked++
+            if (!online) throw IOException("offline")
+            known.takeIf { at.toEpochMilli() != 46_000L }
+        }
+        lookup.fill()
+        assertEquals("stops when offline", 1, asked)
+        online = true
+        repeat(2) { lookup.fill() }
+        assertEquals(3, asked)
+        assertEquals(listOf(known, null, known), listOf(id, odd, imported).map { runs.weather(it).first() })
+        assertEquals(known, RunImport.toRecordedRun(RunDocument.from(runs.detail(id)!!))?.weather)
         db.close()
     }
 

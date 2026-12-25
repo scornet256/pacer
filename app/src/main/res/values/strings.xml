@@ -67,6 +67,23 @@
     <string name="date_day">21 Dec</string>
     <string name="date_month">Dec 21</string>
     <string name="date_iso" tools:ignore="TypographyDashes">2026-12-21</string>
+    <string name="settings_temperature">Temperature</string>
+    <string name="temperature_c">°C</string>
+    <string name="temperature_f">°F</string>
+    <string name="settings_weather">Weather</string>
+    <string name="settings_weather_hint">Looks up the weather of each run once, at Open-Meteo.com. It gets the date and the place to within some 10 km, not your route.</string>
+    <string name="weather_wind">wind %1$s</string>
+    <string name="weather_by">Weather by</string>
+    <string name="sky_clear">Clear</string>
+    <string name="sky_mostly_clear">Mostly clear</string>
+    <string name="sky_partly_cloudy">Partly cloudy</string>
+    <string name="sky_overcast">Overcast</string>
+    <string name="sky_fog">Fog</string>
+    <string name="sky_drizzle">Drizzle</string>
+    <string name="sky_rain">Rain</string>
+    <string name="sky_snow">Snow</string>
+    <string name="sky_showers">Showers</string>
+    <string name="sky_thunderstorm">Thunderstorm</string>
     <string name="settings_permissions">Permissions</string>
     <string name="check_allowed">Allowed</string>
     <string name="check_denied">Not allowed</string>

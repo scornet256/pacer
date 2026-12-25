@@ -30,6 +30,9 @@ data class Settings(
     val clock: ClockFormat = ClockFormat.SYSTEM,
     /** Null until chosen: then it follows the region of the phone. */
     val dateOrder: DateOrder? = null,
+    val fahrenheit: Boolean = false,
+    /** Look up the weather of a run. */
+    val weather: Boolean = true,
     val autoBreaks: Boolean = true,
     val alarms: AlarmMode = AlarmMode.BOTH,
     val healthConnect: Boolean = false,
@@ -49,6 +52,8 @@ class SettingsRepository(private val context: Context) {
     private val deviceIdKey = stringPreferencesKey("device_id")
     private val clock = stringPreferencesKey("clock")
     private val dateOrder = stringPreferencesKey("date_order")
+    private val fahrenheit = booleanPreferencesKey("fahrenheit")
+    private val weather = booleanPreferencesKey("weather")
     private val autoBreaks = booleanPreferencesKey("auto_breaks")
     private val alarms = stringPreferencesKey("alarms")
     private val healthConnect = booleanPreferencesKey("health_connect")
@@ -64,6 +69,8 @@ class SettingsRepository(private val context: Context) {
                 ?: SpeedDisplay.PACE,
             clock = p[clock]?.let { runCatching { ClockFormat.valueOf(it) }.getOrNull() } ?: ClockFormat.SYSTEM,
             dateOrder = p[dateOrder]?.let { runCatching { DateOrder.valueOf(it) }.getOrNull() },
+            fahrenheit = p[fahrenheit] ?: false,
+            weather = p[weather] ?: true,
             autoBreaks = p[autoBreaks] ?: true,
             alarms = p[alarms]?.let { runCatching { AlarmMode.valueOf(it) }.getOrNull() } ?: AlarmMode.BOTH,
             healthConnect = p[healthConnect] ?: false,
@@ -116,6 +123,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setClock(value: ClockFormat) = context.dataStore.edit { it[clock] = value.name }
 
     suspend fun setDateOrder(value: DateOrder) = context.dataStore.edit { it[dateOrder] = value.name }
+
+    suspend fun setFahrenheit(value: Boolean) = context.dataStore.edit { it[fahrenheit] = value }
+
+    suspend fun setWeather(value: Boolean) = context.dataStore.edit { it[weather] = value }
 
     suspend fun setAutoBreaks(value: Boolean) = context.dataStore.edit { it[autoBreaks] = value }
 

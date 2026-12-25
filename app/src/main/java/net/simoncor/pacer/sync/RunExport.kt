@@ -26,7 +26,13 @@ data class ExportHeader(
 
 /** How this phone writes numbers, so that a server that imports the file can do the same. */
 @Serializable
-data class ExportUnits(val imperial: Boolean, val speed: Boolean, val h12: Boolean, val date: String) {
+data class ExportUnits(
+    val imperial: Boolean,
+    val speed: Boolean,
+    val h12: Boolean,
+    val date: String,
+    val fahrenheit: Boolean,
+) {
     companion object {
         /** [phone24h], [phoneDate]: what the phone itself is set to, for when the app follows it. */
         fun from(settings: Settings, phone24h: Boolean, phoneDate: DateOrder) = ExportUnits(
@@ -38,6 +44,7 @@ data class ExportUnits(val imperial: Boolean, val speed: Boolean, val h12: Boole
                 ClockFormat.H12 -> true
             },
             date = (settings.dateOrder ?: phoneDate).name.lowercase(Locale.ROOT),
+            fahrenheit = settings.fahrenheit,
         )
     }
 }

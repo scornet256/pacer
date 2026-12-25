@@ -1,12 +1,16 @@
 package net.simoncor.pacer.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
 import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.TrackPoint
+import net.simoncor.pacer.domain.Weather
 import net.simoncor.pacer.sync.PacerJson
 
 /** A stored run with its track, for the detail screen. */
@@ -68,6 +72,7 @@ class RunRepository(private val dao: RunDao) {
             plan = run.plan?.let { PacerJson.encodeToString(it) },
             barometer = run.barometer,
             healthPending = toHealth,
+            weather = run.weather?.let { PacerJson.encodeToString(it) },
         ),
         points = run.points.map {
             TrackPointEntity(
@@ -114,6 +119,13 @@ class RunRepository(private val dao: RunDao) {
     /** Sharing was turned off: runs still waiting stay on the phone. */
     suspend fun clearHealthPending() = dao.clearHealthPending()
 
+    suspend fun withoutWeather(): List<RunMoment> = dao.withoutWeather()
+
+    suspend fun setWeather(id: Long, weather: Weather) = dao.setWeather(id, PacerJson.encodeToString(weather))
+
+    /** Null until it is known. */
+    fun weather(id: Long): Flow<Weather?> = dao.observeWeather(id).distinctUntilChanged().map(::weatherOf)
+
     /** Runs the server does not have yet. */
     suspend fun pendingSync(): List<RunEntity> = dao.pendingSync()
 
@@ -135,4 +147,10 @@ class RunRepository(private val dao: RunDao) {
 
     private suspend fun setSyncState(uuid: String, state: SyncState) =
         dao.setSyncState(uuid, state.name, System.currentTimeMillis())
+
+    companion object {
+        /** What is in [RunEntity.weather]. */
+        fun weatherOf(json: String?): Weather? =
+            json?.let { runCatching { PacerJson.decodeFromString<Weather>(it) }.getOrNull() }
+    }
 }

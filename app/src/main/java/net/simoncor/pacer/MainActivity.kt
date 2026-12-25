@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
                     settings.speedDisplay,
                     use24h,
                     settings.dateOrder ?: phoneDateOrder(),
+                    settings.fahrenheit,
                 )
                 CompositionLocalProvider(LocalFormatter provides formatter) {
                     PacerApp()
@@ -74,6 +75,11 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as PacerApplication).addWeather()
     }
 
     override fun onNewIntent(intent: Intent) {

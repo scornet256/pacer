@@ -168,18 +168,18 @@ class SyncTest {
     fun exportTellsHowNumbersAreWritten() {
         val settings = Settings(units = Units.IMPERIAL, speedDisplay = SpeedDisplay.SPEED)
         assertEquals(
-            ExportUnits(imperial = true, speed = true, h12 = true, date = "month"),
+            ExportUnits(imperial = true, speed = true, h12 = true, date = "month", fahrenheit = false),
             ExportUnits.from(settings, phone24h = false, DateOrder.MONTH),
         )
         assertEquals(false, ExportUnits.from(settings, phone24h = true, DateOrder.DAY).h12)
-        val chosen = settings.copy(clock = ClockFormat.H24, dateOrder = DateOrder.ISO)
+        val chosen = settings.copy(clock = ClockFormat.H24, dateOrder = DateOrder.ISO, fahrenheit = true)
         assertEquals(
-            ExportUnits(imperial = true, speed = true, h12 = false, date = "iso"),
+            ExportUnits(imperial = true, speed = true, h12 = false, date = "iso", fahrenheit = true),
             ExportUnits.from(chosen, phone24h = false, DateOrder.MONTH),
         )
         val json = export(listOf(RunDocument.from(detail(DemoRuns(loop).defaults().first()))))
         val units = Json.parseToJsonElement(json).jsonObject.getValue("units").jsonObject
-        assertEquals(setOf("imperial", "speed", "h12", "date"), units.keys)
+        assertEquals(setOf("imperial", "speed", "h12", "date", "fahrenheit"), units.keys)
         assertEquals(1, import(json).first?.imported)
     }
 
@@ -190,7 +190,7 @@ class SyncTest {
             exportedAt = "2026-12-16T12:00:00Z",
             deviceId = "d",
             appVersion = "t",
-            units = ExportUnits(imperial = false, speed = true, h12 = false, date = "day"),
+            units = ExportUnits(imperial = false, speed = true, h12 = false, date = "day", fahrenheit = false),
         )
         val count = runBlocking { RunExport.write(out, header) { if (left.hasNext()) left.next() else null } }
         assertEquals(docs.size, count)
