@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import net.simoncor.pacer.BuildConfig
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
+import net.simoncor.pacer.settings.phoneDateOrder
 
 /** Export, import and sync from Settings. They belong to the app, not the screen: leaving Settings does not cut them off. */
 object Backup {
@@ -32,7 +33,11 @@ object Backup {
                 exportedAt = Instant.now().toString(),
                 deviceId = app.settings.deviceId(),
                 appVersion = BuildConfig.VERSION_NAME,
-                units = ExportUnits.from(app.settings.settings.first(), DateFormat.is24HourFormat(app)),
+                units = ExportUnits.from(
+                    app.settings.settings.first(),
+                    DateFormat.is24HourFormat(app),
+                    phoneDateOrder(),
+                ),
             )
             // "wt" also empties the file, for when an older, longer export is replaced.
             val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no output stream")

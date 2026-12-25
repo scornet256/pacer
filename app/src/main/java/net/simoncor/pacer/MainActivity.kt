@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.settings.ClockFormat
 import net.simoncor.pacer.settings.ThemeMode
+import net.simoncor.pacer.settings.phoneDateOrder
 import net.simoncor.pacer.sync.ServerLinking
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.PacerApp
@@ -52,7 +53,12 @@ class MainActivity : ComponentActivity() {
                     ClockFormat.H24 -> true
                     ClockFormat.H12 -> false
                 }
-                val formatter = Formatter(settings.units, settings.speedDisplay, use24h)
+                val formatter = Formatter(
+                    settings.units,
+                    settings.speedDisplay,
+                    use24h,
+                    settings.dateOrder ?: phoneDateOrder(),
+                )
                 CompositionLocalProvider(LocalFormatter provides formatter) {
                     PacerApp()
                 }

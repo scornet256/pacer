@@ -10,11 +10,28 @@ enum class Units { METRIC, IMPERIAL }
 
 enum class SpeedDisplay { PACE, SPEED }
 
+/** 21 December, December 21 or 2026-12-21. */
+enum class DateOrder {
+    DAY,
+    MONTH,
+    ISO,
+    ;
+
+    companion object {
+        /** What a region is used to, from its pattern for a day and a month, such as "MMMM d". */
+        fun from(pattern: String): DateOrder {
+            val month = pattern.indexOfFirst { it == 'M' || it == 'L' }
+            return if (month in 0 until pattern.indexOf('d')) MONTH else DAY
+        }
+    }
+}
+
 /** Formats distances, durations and pace for the chosen unit system. */
 data class Formatter(
     val units: Units = Units.METRIC,
     val speedDisplay: SpeedDisplay = SpeedDisplay.PACE,
     val use24h: Boolean = true,
+    val dateOrder: DateOrder = DateOrder.DAY,
 ) {
     /** One kilometre or one mile, in metres. */
     val unitMeters: Double get() = if (units == Units.METRIC) 1000.0 else 1609.344
@@ -46,6 +63,24 @@ data class Formatter(
     fun timeOfDay(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         DateTimeFormatter.ofPattern(if (use24h) "HH:mm" else "h:mm a", Locale.getDefault())
             .format(Instant.ofEpochMilli(millis).atZone(zone))
+
+    /** Monday 21 December 2026. */
+    fun fullDate(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+        date(millis, zone, day = "EEEE d MMMM yyyy", month = "EEEE, MMMM d, yyyy")
+
+    /** 21 December. */
+    fun shortDate(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+        date(millis, zone, day = "d MMMM", month = "MMMM d")
+
+    private fun date(millis: Long, zone: ZoneId, day: String, month: String): String {
+        val pattern = when (dateOrder) {
+            DateOrder.DAY -> day
+            DateOrder.MONTH -> month
+            DateOrder.ISO -> "yyyy-MM-dd"
+        }
+        return DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
+            .format(Instant.ofEpochMilli(millis).atZone(zone))
+    }
 
     /** Speed in metres per second as pace or speed. */
     fun speed(mps: Double?): String = if (mps == null || mps < 0.3) "–" else pace(mps * 1000, 1000_000)

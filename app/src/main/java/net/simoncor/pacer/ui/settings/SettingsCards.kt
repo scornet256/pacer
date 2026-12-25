@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.simoncor.pacer.R
+import net.simoncor.pacer.domain.DateOrder
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Units
 import net.simoncor.pacer.settings.AlarmMode
@@ -30,6 +31,7 @@ import net.simoncor.pacer.settings.ClockFormat
 import net.simoncor.pacer.settings.Settings
 import net.simoncor.pacer.settings.SettingsRepository
 import net.simoncor.pacer.settings.ThemeMode
+import net.simoncor.pacer.settings.phoneDateOrder
 
 /** Runs a change to the settings. */
 internal typealias Save = (suspend SettingsRepository.() -> Unit) -> Unit
@@ -98,6 +100,25 @@ internal fun UnitsCard(settings: Settings, save: Save) {
                 )
             },
             onSelect = { save { setClock(it) } },
+        )
+        Text(
+            stringResource(R.string.settings_date),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Choice(
+            options = DateOrder.entries,
+            selected = settings.dateOrder ?: phoneDateOrder(),
+            label = {
+                stringResource(
+                    when (it) {
+                        DateOrder.DAY -> R.string.date_day
+                        DateOrder.MONTH -> R.string.date_month
+                        DateOrder.ISO -> R.string.date_iso
+                    },
+                )
+            },
+            onSelect = { save { setDateOrder(it) } },
         )
     }
 }

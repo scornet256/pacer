@@ -40,9 +40,6 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.IOException
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
@@ -52,7 +49,6 @@ import net.simoncor.pacer.sync.ServerJob
 import net.simoncor.pacer.sync.ServerLinking
 import net.simoncor.pacer.sync.ServerSync
 import net.simoncor.pacer.ui.LocalFormatter
-import net.simoncor.pacer.ui.common.currentLocale
 import net.simoncor.pacer.ui.mayUseLocalNetwork
 import net.simoncor.pacer.ui.rememberLocalNetwork
 
@@ -236,7 +232,6 @@ private fun Confirm(title: String, text: String, button: String, onDismiss: () -
 private fun lastSync(server: Server, waiting: Int): String {
     if (waiting > 0) return pluralStringResource(R.plurals.server_waiting, waiting, waiting)
     val at = server.lastSync ?: return stringResource(R.string.server_never)
-    val day = DateTimeFormatter.ofPattern("d MMMM", currentLocale())
-        .format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
-    return stringResource(R.string.server_last_sync, day, LocalFormatter.current.timeOfDay(at))
+    val format = LocalFormatter.current
+    return stringResource(R.string.server_last_sync, format.shortDate(at), format.timeOfDay(at))
 }

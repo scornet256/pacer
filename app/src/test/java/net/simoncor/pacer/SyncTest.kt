@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import net.simoncor.pacer.data.RunDetail
 import net.simoncor.pacer.data.RunEntity
 import net.simoncor.pacer.demo.DemoRuns
+import net.simoncor.pacer.domain.DateOrder
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
 import net.simoncor.pacer.domain.Schedule
@@ -166,12 +167,19 @@ class SyncTest {
     @Test
     fun exportTellsHowNumbersAreWritten() {
         val settings = Settings(units = Units.IMPERIAL, speedDisplay = SpeedDisplay.SPEED)
-        assertEquals(ExportUnits(imperial = true, speed = true, h12 = true), ExportUnits.from(settings, false))
-        assertEquals(false, ExportUnits.from(settings, phone24h = true).h12)
-        assertEquals(false, ExportUnits.from(settings.copy(clock = ClockFormat.H24), phone24h = false).h12)
+        assertEquals(
+            ExportUnits(imperial = true, speed = true, h12 = true, date = "month"),
+            ExportUnits.from(settings, phone24h = false, DateOrder.MONTH),
+        )
+        assertEquals(false, ExportUnits.from(settings, phone24h = true, DateOrder.DAY).h12)
+        val chosen = settings.copy(clock = ClockFormat.H24, dateOrder = DateOrder.ISO)
+        assertEquals(
+            ExportUnits(imperial = true, speed = true, h12 = false, date = "iso"),
+            ExportUnits.from(chosen, phone24h = false, DateOrder.MONTH),
+        )
         val json = export(listOf(RunDocument.from(detail(DemoRuns(loop).defaults().first()))))
         val units = Json.parseToJsonElement(json).jsonObject.getValue("units").jsonObject
-        assertEquals(setOf("imperial", "speed", "h12"), units.keys)
+        assertEquals(setOf("imperial", "speed", "h12", "date"), units.keys)
         assertEquals(1, import(json).first?.imported)
     }
 
@@ -182,7 +190,7 @@ class SyncTest {
             exportedAt = "2026-12-16T12:00:00Z",
             deviceId = "d",
             appVersion = "t",
-            units = ExportUnits(imperial = false, speed = true, h12 = false),
+            units = ExportUnits(imperial = false, speed = true, h12 = false, date = "day"),
         )
         val count = runBlocking { RunExport.write(out, header) { if (left.hasNext()) left.next() else null } }
         assertEquals(docs.size, count)

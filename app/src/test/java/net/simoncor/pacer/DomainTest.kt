@@ -1,8 +1,12 @@
 package net.simoncor.pacer
 
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.domain.AltitudeFusion
+import net.simoncor.pacer.domain.DateOrder
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.Geo
 import net.simoncor.pacer.domain.LatLon
@@ -47,6 +51,27 @@ class DomainTest {
         assertNull(Steps.total((0..60).map { point(it, null) }))
         assertEquals("1.02 m", Formatter(Units.METRIC).stepLength(1.02))
         assertEquals("3.3 ft", Formatter(Units.IMPERIAL).stepLength(1.0))
+    }
+
+    @Test
+    fun dates() {
+        val zone = ZoneId.of("UTC")
+        val at = Instant.parse("2026-12-21T08:00:00Z").toEpochMilli()
+        val before = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            assertEquals("Monday 21 December 2026", Formatter().fullDate(at, zone))
+            assertEquals("21 December", Formatter().shortDate(at, zone))
+            val month = Formatter(dateOrder = DateOrder.MONTH)
+            assertEquals("Monday, December 21, 2026", month.fullDate(at, zone))
+            assertEquals("December 21", month.shortDate(at, zone))
+            assertEquals("2026-12-21", Formatter(dateOrder = DateOrder.ISO).fullDate(at, zone))
+        } finally {
+            Locale.setDefault(before)
+        }
+        assertEquals(DateOrder.MONTH, DateOrder.from("MMMM d"))
+        assertEquals(DateOrder.DAY, DateOrder.from("d MMMM"))
+        assertEquals(DateOrder.DAY, DateOrder.from("d 'de' MMMM"))
     }
 
     @Test

@@ -145,6 +145,31 @@ fun SettingsScreen() {
 
             SettingsCard(stringResource(R.string.settings_backup)) {
                 ServerRows(backupBusy)
+                Text(
+                    stringResource(R.string.backup_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledTonalButton(
+                        enabled = !backupBusy,
+                        modifier = Modifier.weight(1f),
+                        onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") },
+                    ) {
+                        Text(stringResource(R.string.backup_export))
+                    }
+                    // Mail and chat apps often save attachments without the JSON type.
+                    FilledTonalButton(
+                        enabled = !backupBusy,
+                        modifier = Modifier.weight(1f),
+                        onClick = { importer.launch(arrayOf("application/json", "*/*")) },
+                    ) {
+                        Text(stringResource(R.string.backup_import))
+                    }
+                }
+            }
+
+            SettingsCard(stringResource(R.string.settings_health)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.health_connect), style = MaterialTheme.typography.bodyLarge)
@@ -179,28 +204,6 @@ fun SettingsScreen() {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
-                }
-                Text(
-                    stringResource(R.string.backup_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilledTonalButton(
-                        enabled = !backupBusy,
-                        modifier = Modifier.weight(1f),
-                        onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") },
-                    ) {
-                        Text(stringResource(R.string.backup_export))
-                    }
-                    // Mail and chat apps often save attachments without the JSON type.
-                    FilledTonalButton(
-                        enabled = !backupBusy,
-                        modifier = Modifier.weight(1f),
-                        onClick = { importer.launch(arrayOf("application/json", "*/*")) },
-                    ) {
-                        Text(stringResource(R.string.backup_import))
-                    }
                 }
             }
 

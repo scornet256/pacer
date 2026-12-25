@@ -1,8 +1,10 @@
 package net.simoncor.pacer.sync
 
 import java.io.OutputStream
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import net.simoncor.pacer.domain.DateOrder
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Units
 import net.simoncor.pacer.settings.ClockFormat
@@ -24,10 +26,10 @@ data class ExportHeader(
 
 /** How this phone writes numbers, so that a server that imports the file can do the same. */
 @Serializable
-data class ExportUnits(val imperial: Boolean, val speed: Boolean, val h12: Boolean) {
+data class ExportUnits(val imperial: Boolean, val speed: Boolean, val h12: Boolean, val date: String) {
     companion object {
-        /** [phone24h]: what the phone itself is set to, for when the app follows it. */
-        fun from(settings: Settings, phone24h: Boolean) = ExportUnits(
+        /** [phone24h], [phoneDate]: what the phone itself is set to, for when the app follows it. */
+        fun from(settings: Settings, phone24h: Boolean, phoneDate: DateOrder) = ExportUnits(
             imperial = settings.units == Units.IMPERIAL,
             speed = settings.speedDisplay == SpeedDisplay.SPEED,
             h12 = when (settings.clock) {
@@ -35,6 +37,7 @@ data class ExportUnits(val imperial: Boolean, val speed: Boolean, val h12: Boole
                 ClockFormat.H24 -> false
                 ClockFormat.H12 -> true
             },
+            date = (settings.dateOrder ?: phoneDate).name.lowercase(Locale.ROOT),
         )
     }
 }

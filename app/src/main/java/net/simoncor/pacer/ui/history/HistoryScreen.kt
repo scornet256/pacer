@@ -58,7 +58,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.simoncor.pacer.PacerApplication
@@ -70,11 +69,7 @@ import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.common.EmptyState
 import net.simoncor.pacer.ui.common.currentLocale
 
-// Built per call so a locale change while the app runs is picked up.
-private fun dayFormat() = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.getDefault())
-
-fun RunEntity.title(): String =
-    name ?: dayFormat().format(Instant.ofEpochMilli(startTime).atZone(ZoneId.systemDefault()))
+fun RunEntity.title(format: Formatter): String = name ?: format.fullDate(startTime)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -375,7 +370,7 @@ private fun RunListItem(
             null
         },
     ) {
-        Text(run.title().replaceFirstChar { it.titlecase(locale) })
+        Text(run.title(format).replaceFirstChar { it.titlecase(locale) })
     }
 }
 

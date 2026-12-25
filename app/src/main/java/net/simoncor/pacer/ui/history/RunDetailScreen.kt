@@ -112,7 +112,7 @@ private fun DetailBody(detail: RunDetails, mark: () -> LatLon?, cursor: () -> Lo
     ) {
         Column {
             Text(
-                run.title().replaceFirstChar { it.titlecase(currentLocale()) },
+                run.title(format).replaceFirstChar { it.titlecase(currentLocale()) },
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(

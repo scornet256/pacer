@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
+import net.simoncor.pacer.domain.DateOrder
 import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Units
@@ -27,6 +28,8 @@ data class Settings(
     val units: Units = Units.METRIC,
     val speedDisplay: SpeedDisplay = SpeedDisplay.PACE,
     val clock: ClockFormat = ClockFormat.SYSTEM,
+    /** Null until chosen: then it follows the region of the phone. */
+    val dateOrder: DateOrder? = null,
     val autoBreaks: Boolean = true,
     val alarms: AlarmMode = AlarmMode.BOTH,
     val healthConnect: Boolean = false,
@@ -45,6 +48,7 @@ class SettingsRepository(private val context: Context) {
     private val demoSeeded = booleanPreferencesKey("demo_seeded")
     private val deviceIdKey = stringPreferencesKey("device_id")
     private val clock = stringPreferencesKey("clock")
+    private val dateOrder = stringPreferencesKey("date_order")
     private val autoBreaks = booleanPreferencesKey("auto_breaks")
     private val alarms = stringPreferencesKey("alarms")
     private val healthConnect = booleanPreferencesKey("health_connect")
@@ -59,6 +63,7 @@ class SettingsRepository(private val context: Context) {
             speedDisplay = p[speedDisplay]?.let { runCatching { SpeedDisplay.valueOf(it) }.getOrNull() }
                 ?: SpeedDisplay.PACE,
             clock = p[clock]?.let { runCatching { ClockFormat.valueOf(it) }.getOrNull() } ?: ClockFormat.SYSTEM,
+            dateOrder = p[dateOrder]?.let { runCatching { DateOrder.valueOf(it) }.getOrNull() },
             autoBreaks = p[autoBreaks] ?: true,
             alarms = p[alarms]?.let { runCatching { AlarmMode.valueOf(it) }.getOrNull() } ?: AlarmMode.BOTH,
             healthConnect = p[healthConnect] ?: false,
@@ -109,6 +114,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setClock(value: ClockFormat) = context.dataStore.edit { it[clock] = value.name }
+
+    suspend fun setDateOrder(value: DateOrder) = context.dataStore.edit { it[dateOrder] = value.name }
 
     suspend fun setAutoBreaks(value: Boolean) = context.dataStore.edit { it[autoBreaks] = value }
 

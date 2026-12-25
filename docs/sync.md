@@ -24,7 +24,7 @@ The backup and source of truth on the server. One JSON document per run, in `syn
   `lat`, `lon`, `accuracyM`, `speedMps`, `segment`, and optional `altitudeM`, `cadenceSpm`.
 
 An export file is a `pacer.export/v1` bundle: `exportedAt`, `deviceId`, `appVersion`, `units` and `runs`. The
-`units` (`imperial`, `speed`, `h12`) are the choices from Settings; a server that imports the file takes them over.
+`units` (`imperial`, `speed`, `h12`, `date`) are the choices from Settings; a server that imports the file takes them over.
 
 Settings > Import runs reads an export bundle (`pacer.export/v1`) or one run document back (`sync/RunImport.kt`).
 The run id decides: a run already on the phone is skipped.
