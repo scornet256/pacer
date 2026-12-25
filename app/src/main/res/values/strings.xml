@@ -102,7 +102,7 @@
     <string name="settings_speed_display">Show speed as</string>
     <string name="speed_pace">Pace</string>
     <string name="speed_speed">Speed</string>
-    <string name="settings_demo">Demo runs</string>
+    <string name="settings_demo">Demo data</string>
     <plurals name="history_delete_title">
         <item quantity="one">Delete this run?</item>
         <item quantity="other">Delete %1$d runs?</item>
@@ -120,9 +120,9 @@
         <item quantity="one">%1$d demo run in your history, marked as demo.</item>
         <item quantity="other">%1$d demo runs in your history, marked as demo.</item>
     </plurals>
-    <string name="demo_absent">No demo runs. Add the two example runs around the Toolenburgerplas again?</string>
-    <string name="demo_remove">Remove demo runs</string>
-    <string name="demo_add">Add demo runs</string>
+    <string name="demo_absent">No demo data. Add the two example runs around the Toolenburgerplas again?</string>
+    <string name="demo_remove">Remove demo data</string>
+    <string name="demo_add">Add demo data</string>
     <string name="demo_badge">Demo</string>
     <string name="settings_app_version">App version</string>
     <string name="settings_debug">Debug</string>

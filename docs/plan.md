@@ -143,7 +143,7 @@ Tapping an item opens the run detail screen:
 ### Settings tab
 
 Theme (system, light, dark), units (metric, imperial) and pace or speed, the stretches, backup and sync (JSON export,
-and a server of your own), demo runs, and a sensor check.
+and a server of your own), demo data, and a sensor check.
 
 ### Stretches
 
@@ -268,6 +268,12 @@ Notes from the build:
 
 - Settings (units, thresholds, alarm tone/vibration), backup/restore of the database to a file, widgets, a home-screen
   shortcut for "Start run", a battery check, and release 1.0.0.
+
+### Later
+
+- **Backup to a folder**: pick a folder once and get a dated export there after every run. A sync app, such as
+  Nextcloud, can take it off the phone from there.
+- **Encryption**: runs on the server that only their owner can read. Functionality comes first.
 
 ## Risks
 
