@@ -48,8 +48,7 @@ object ServerLinking {
             }
             _connecting.value = true
             try {
-                val scan = ServerSync.scan(app, link)
-                if (scan.isLogin || paired == null) _ask.value = Ask(link, scan) else say(app, R.string.server_already)
+                _ask.value = Ask(link, ServerSync.scan(app, link))
             } catch (e: IOException) {
                 Log.w("Pacer", "Scanning a server code failed", e)
                 say(app, message(app, e))
@@ -88,6 +87,7 @@ object ServerLinking {
         e !is ServerException && !mayUseLocalNetwork(app) -> R.string.server_local_network
         e !is ServerException -> R.string.server_unreachable
         e.status == HttpURLConnection.HTTP_GONE -> R.string.server_expired
+        e.error == "same_profile" -> R.string.server_already
         e.error == "not_paired" -> R.string.server_not_paired
         else -> R.string.server_failed
     }

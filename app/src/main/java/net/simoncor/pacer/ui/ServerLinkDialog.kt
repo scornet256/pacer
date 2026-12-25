@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -93,6 +95,11 @@ fun ServerLinkDialog() {
     }
 
     val ask = ServerLinking.ask.collectAsStateWithLifecycle().value ?: return
+    var warned by remember(ask.scan.ticket) { mutableStateOf(false) }
+    if (ask.scan.move && !warned) {
+        MoveWarning(ask.scan.browser) { warned = true }
+        return
+    }
     var code by remember(ask.scan.ticket, ask.mistakes) { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -101,20 +108,19 @@ fun ServerLinkDialog() {
         onDismissRequest = {},
         title = {
             Text(
-                if (ask.scan.isLogin) {
-                    stringResource(R.string.server_login_title)
-                } else {
-                    stringResource(R.string.server_pair_title, server)
+                when {
+                    ask.scan.isLogin -> stringResource(R.string.server_login_title)
+                    ask.scan.move -> stringResource(R.string.server_move_title)
+                    else -> stringResource(R.string.server_pair_title, server)
                 },
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
-                    if (ask.scan.isLogin) {
-                        stringResource(R.string.server_login_text, ask.scan.browser, server)
-                    } else {
-                        stringResource(R.string.server_pair_text)
+                    when {
+                        ask.scan.isLogin -> stringResource(R.string.server_login_text, ask.scan.browser, server)
+                        else -> stringResource(R.string.server_pair_text)
                     },
                 )
                 OutlinedTextField(
@@ -146,6 +152,38 @@ fun ServerLinkDialog() {
             }
         },
         confirmButton = {
+            TextButton(onClick = ServerLinking::cancel) { Text(stringResource(R.string.history_cancel)) }
+        },
+    )
+}
+
+/** What it means to go to another profile, before the digits are asked for. */
+@Composable
+private fun MoveWarning(browser: String, onContinue: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.server_move_title)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                Text(stringResource(R.string.server_move_text, browser))
+                listOf(
+                    R.string.server_move_runs,
+                    R.string.server_move_old,
+                    R.string.server_move_access,
+                ).forEach { point ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("•")
+                        Text(stringResource(point))
+                    }
+                }
+                Text(stringResource(R.string.server_move_instead))
+            }
+        },
+        confirmButton = { TextButton(onClick = onContinue) { Text(stringResource(R.string.server_move_continue)) } },
+        dismissButton = {
             TextButton(onClick = ServerLinking::cancel) { Text(stringResource(R.string.history_cancel)) }
         },
     )

@@ -38,9 +38,18 @@ data class ServerLink(val base: String, val token: String) {
 /** The server said no; [error] is its short name for why, such as `wrong_code`. */
 class ServerException(val status: Int, val error: String) : IOException("server answered $status $error")
 
-/** The answer to a scan. [kind] is `pair` or `login`, [browser] the one that shows the QR code. */
+/**
+ * The answer to a scan. [kind] is `pair` or `login`, [browser] the one that shows the QR code. [move]: that browser is
+ * logged in to another profile than the one this phone is connected to.
+ */
 @Serializable
-data class Scan(val ticket: String, val kind: String, val browser: String = "", val server: String = "") {
+data class Scan(
+    val ticket: String,
+    val kind: String,
+    val browser: String = "",
+    val server: String = "",
+    val move: Boolean = false,
+) {
     val isLogin: Boolean get() = kind == "login"
 }
 

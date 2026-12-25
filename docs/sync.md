@@ -64,6 +64,8 @@ optional and you run it yourself; its readme describes the API. There is no acco
   runs, and the browser is logged in to it. After that, scanning the code logs a browser in.
 - *A second phone.* The code in the settings of the website connects another phone to the same runs. Each phone sends
   what it has; *Restore* gets the runs of the other.
+- *Another profile.* Starting from a backup file on the login page makes a new profile. A phone that is connected to
+  another one and scans the code in its settings can switch: it then sends all its runs there. The old profile stays.
 - *Disconnecting.* The phone keeps its old key, which does nothing but lead back to the same runs when the code is
   scanned again. A phone that is removed on the website cannot come back that way.
 - *Sending.* `sync/ServerJob.kt` sends the `PENDING` runs after a run, or once there is a connection. The user's own
