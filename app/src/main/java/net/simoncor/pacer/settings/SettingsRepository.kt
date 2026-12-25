@@ -48,7 +48,9 @@ class SettingsRepository(private val context: Context) {
     private val theme = stringPreferencesKey("theme")
     private val units = stringPreferencesKey("units")
     private val speedDisplay = stringPreferencesKey("speed_display")
-    private val demoSeeded = booleanPreferencesKey("demo_seeded")
+
+    // Named after what it was for: up to v0.27.0 every install got demo runs.
+    private val demoAsked = booleanPreferencesKey("demo_seeded")
     private val deviceIdKey = stringPreferencesKey("device_id")
     private val clock = stringPreferencesKey("clock")
     private val dateOrder = stringPreferencesKey("date_order")
@@ -150,10 +152,10 @@ class SettingsRepository(private val context: Context) {
         return id
     }
 
-    /** True once; demo runs are added a single time so removing them sticks. */
-    suspend fun claimDemoSeed(): Boolean {
-        if (context.dataStore.data.first()[demoSeeded] == true) return false
-        context.dataStore.edit { it[demoSeeded] = true }
-        return true
+    /** Whether a new install still has to ask if it should start with demo runs. */
+    val demoUnasked: Flow<Boolean> = context.dataStore.data.map { it[demoAsked] != true }.distinctUntilChanged()
+
+    suspend fun setDemoAsked() {
+        context.dataStore.edit { it[demoAsked] = true }
     }
 }

@@ -7,12 +7,13 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import net.simoncor.pacer.data.PacerDatabase
 import net.simoncor.pacer.data.RunRepository
 import net.simoncor.pacer.demo.DemoRuns
-import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.health.HealthConnect
 import net.simoncor.pacer.settings.ServerStore
 import net.simoncor.pacer.settings.SettingsRepository
@@ -21,19 +22,20 @@ import net.simoncor.pacer.sync.WeatherLookup
 import net.simoncor.pacer.tracking.DebugTrace
 import net.simoncor.pacer.tracking.RunJournal
 import net.simoncor.pacer.update.Updater
-import org.json.JSONArray
 
 class PacerApplication : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val runs: RunRepository by lazy { RunRepository(PacerDatabase.create(this).runDao()) }
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
     val server: ServerStore by lazy { ServerStore(this) }
+
+    /** True while the demo runs are being added or removed. */
+    val demoBusy = MutableStateFlow(false)
     private val weather by lazy { WeatherLookup(runs) }
 
     override fun onCreate() {
         super.onCreate()
         Updater.cleanup(this)
-        appScope.launch { if (settings.claimDemoSeed()) addDemoRuns() }
         // Runs from a process that was killed mid-run; the service never outlives its process. Listed here, before a
         // new run can start its own journal.
         val leftBehind = RunJournal.leftBehind(filesDir)
@@ -94,17 +96,21 @@ class PacerApplication : Application() {
         }
     }
 
-    suspend fun addDemoRuns() {
-        demoRuns().defaults().forEach { runs.save(it) }
-    }
-
-    private fun demoRuns(): DemoRuns {
-        val json = resources.openRawResource(R.raw.demo_loop).bufferedReader().use { it.readText() }
-        val array = JSONArray(json)
-        return DemoRuns(
-            List(array.length()) {
-                array.getJSONArray(it).let { p -> LatLon(p.getDouble(0), p.getDouble(1)) }
-            },
-        )
+    /** Adds the demo runs, or removes them all. */
+    fun setDemoRuns(present: Boolean) {
+        if (!demoBusy.compareAndSet(expect = false, update = true)) return
+        // Not in the scope of a screen: leaving that would stop halfway.
+        appScope.launch(Dispatchers.IO) {
+            try {
+                if (present) {
+                    val file = { resources.openRawResource(R.raw.demo_runs) }
+                    DemoRuns.read(file, System.currentTimeMillis()) { run -> runBlocking { runs.save(run) } }
+                } else {
+                    runs.deleteDemoRuns()
+                }
+            } finally {
+                demoBusy.value = false
+            }
+        }
     }
 }

@@ -36,6 +36,8 @@ data class RunEntity(
     @ColumnInfo(defaultValue = "0") val healthPending: Boolean = false,
     /** As JSON (see [net.simoncor.pacer.domain.Weather]); null until it was looked up. Added in database version 6. */
     val weather: String? = null,
+    /** When the user chose [name], here or on the website; null for never. Added in database version 7. */
+    val namedAt: Long? = null,
 ) {
     val totalDistanceM: Double get() = runDistanceM + walkDistanceM
     val durationMs: Long get() = endTime - startTime

@@ -12,6 +12,7 @@ import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.decodeStructure
 import kotlinx.serialization.json.decodeFromStream
+import net.simoncor.pacer.data.RunRepository
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
 import net.simoncor.pacer.domain.Segment
@@ -145,6 +146,8 @@ object RunImport {
             plan = doc.plan,
             barometer = doc.barometer,
             weather = doc.weather,
+            name = RunRepository.cleanName(doc.name),
+            namedAt = doc.namedAt?.let { Instant.parse(it).toEpochMilli() },
         )
     }.getOrNull()
 }

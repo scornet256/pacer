@@ -34,6 +34,7 @@
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
+    <!-- Cleartext is for a Pacer server at home without HTTPS; ServerLink refuses it for any other address. -->
     <application
         android:name=".PacerApplication"
         android:allowBackup="true"
@@ -45,6 +46,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Pacer"
+        android:usesCleartextTraffic="true"
         tools:targetApi="33">
 
         <activity

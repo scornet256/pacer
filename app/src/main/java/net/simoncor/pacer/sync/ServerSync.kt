@@ -14,8 +14,8 @@ import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.settings.Server
 
 /**
- * Keeps the paired server up to date with the runs and schedules on this phone. It only ever sends; getting runs back
- * happens when asked for, with [restore].
+ * Keeps the paired server up to date with the runs and schedules on this phone. It only ever sends, apart from the names
+ * runs got on the website; getting runs back happens when asked for, with [restore].
  */
 object ServerSync {
     private const val TAG = "Pacer"
@@ -52,14 +52,16 @@ object ServerSync {
         sent
     }
 
+    private fun ServerClient.ids(): Set<String> = runs().map { it.id }.toSet()
+
     /** The ids of runs on the server that are not on this phone. */
     suspend fun missing(app: PacerApplication): Set<String> =
-        withServer(app) { client -> client.runs() - app.runs.uuids() }
+        withServer(app) { client -> client.ids() - app.runs.uuids() }
 
     /** Gets the runs that are not on this phone, and returns how many. */
     suspend fun restore(app: PacerApplication): Int = withServer(app) { client ->
         var restored = 0
-        for (id in client.runs() - app.runs.uuids()) {
+        for (id in client.ids() - app.runs.uuids()) {
             val run = RunImport.toRecordedRun(client.run(id))
             if (run == null) {
                 Log.w(TAG, "Run $id from the server does not convert")

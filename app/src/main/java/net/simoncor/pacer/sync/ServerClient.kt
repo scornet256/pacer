@@ -5,6 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
+import java.time.Instant
 import java.util.zip.GZIPOutputStream
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -16,21 +17,46 @@ import net.simoncor.pacer.domain.Schedule
 
 /** What the QR code of a Pacer server says: where the server is, and a token that works once. */
 data class ServerLink(val base: String, val token: String) {
+    /** Without HTTPS others on the network can read along. */
+    val encrypted: Boolean get() = base.startsWith("https:")
+
     companion object {
-        /** Reads `https://host/link#token`, also with `pacer:` in front; null for any other QR code. */
-        fun parse(text: String, allowHttp: Boolean): ServerLink? {
+        /**
+         * Reads `https://host/link#token`, also with `pacer:` in front; null for any other QR code. Plain `http` is only
+         * for a server at home, where a certificate is hard to get.
+         */
+        fun parse(text: String): ServerLink? {
             val uri = try {
                 URI(text.trim().removePrefix("pacer:"))
             } catch (ignored: URISyntaxException) {
                 return null
             }
-            val secure = uri.scheme == "https" || (allowHttp && uri.scheme == "http")
+            val secure = uri.scheme == "https" || (uri.scheme == "http" && isAtHome(uri.host.orEmpty()))
             val token = uri.fragment.orEmpty()
             val path = uri.path.orEmpty()
             if (!secure || uri.host == null || uri.userInfo != null || token.isEmpty() || !path.endsWith("/link")) {
                 return null
             }
             return ServerLink("${uri.scheme}://${uri.authority}${path.removeSuffix("/link")}", token)
+        }
+
+        private val homeNames = listOf(".local", ".lan", ".home", ".internal", ".home.arpa", ".localdomain")
+
+        /** Whether [host] is an address or name that only means something in a private network. */
+        private fun isAtHome(host: String): Boolean {
+            val name = host.lowercase().removeSurrounding("[", "]")
+            if (':' in name) return name == "::1" || Regex("(f[cd]|fe[89ab])[0-9a-f]{0,2}:.*").matches(name)
+            val parts = name.split('.').map { it.toIntOrNull() }
+            if (parts.size == 4 && parts.all { it in 0..255 }) {
+                val (a, b) = parts.map { it ?: 0 }
+                return a == 10 ||
+                    a == 127 ||
+                    (a == 172 && b in 16..31) ||
+                    (a == 192 && b == 168) ||
+                    // what VPNs such as Tailscale give out
+                    (a == 100 && b in 64..127)
+            }
+            return name.isNotEmpty() && ('.' !in name || homeNames.any { name.endsWith(it) })
         }
     }
 }
@@ -53,6 +79,14 @@ data class Scan(
     val isLogin: Boolean get() = kind == "login"
 }
 
+/** A run in the list of the server. [name] and [namedAt] are only there when the user chose a name, or took it away. */
+@Serializable
+data class ServerRun(val id: String, val name: String? = null, val namedAt: String? = null) {
+    /** 0 without a name, as for a time that does not parse. */
+    val namedMs: Long
+        get() = namedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0
+}
+
 /** [key] is only there after pairing. */
 @Serializable
 data class Confirmed(val server: String = "", val key: String? = null)
@@ -68,8 +102,8 @@ class ServerClient(private val base: String, private val key: String? = null) {
     fun confirm(ticket: String, code: String, name: String): Confirmed =
         decode(send("POST", "/link/confirm", mapOf("ticket" to ticket, "code" to code, "name" to name)))
 
-    /** The ids of the runs on the server. */
-    fun runs(): Set<String> = decode<RunList>(send("GET", "/runs")).runs.map { it.id }.toSet()
+    /** The runs on the server. */
+    fun runs(): List<ServerRun> = decode<RunList>(send("GET", "/runs")).runs
 
     fun run(id: String): RunDocument = decode(send("GET", "/runs/$id"))
 
@@ -126,10 +160,7 @@ class ServerClient(private val base: String, private val key: String? = null) {
     }
 
     @Serializable
-    private data class RunList(val runs: List<Item> = emptyList()) {
-        @Serializable
-        data class Item(val id: String)
-    }
+    private data class RunList(val runs: List<ServerRun> = emptyList())
 
     @Serializable
     private data class Problem(val error: String = "")

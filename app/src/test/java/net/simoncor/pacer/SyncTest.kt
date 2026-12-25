@@ -11,7 +11,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.simoncor.pacer.data.RunDetail
 import net.simoncor.pacer.data.RunEntity
-import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.domain.DateOrder
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
@@ -34,7 +33,7 @@ import org.junit.Test
 
 class SyncTest {
     private val loop: List<LatLon> by lazy {
-        val text = File("src/main/res/raw/demo_loop.json").readText()
+        val text = File("src/test/resources/example_loop.json").readText()
         Regex("""\[(-?[\d.]+),(-?[\d.]+)]""").findAll(text).map {
             LatLon(it.groupValues[1].toDouble(), it.groupValues[2].toDouble())
         }.toList()
@@ -62,13 +61,13 @@ class SyncTest {
     )
 
     @Test
-    fun demoIdsAreStable() {
-        assertEquals(DemoRuns(loop).defaults().map { it.id }, DemoRuns(loop).defaults().map { it.id })
+    fun exampleIdsAreStable() {
+        assertEquals(ExampleRuns(loop).defaults().map { it.id }, ExampleRuns(loop).defaults().map { it.id })
     }
 
     @Test
     fun runDocumentRoundTrips() {
-        val doc = RunDocument.from(detail(DemoRuns(loop).defaults()[1]))
+        val doc = RunDocument.from(detail(ExampleRuns(loop).defaults()[1]))
         val json = PacerJson.encodeToString(doc)
         assertEquals(doc, PacerJson.decodeFromString<RunDocument>(json))
         assertEquals("pacer.run/v1", doc.schema)
@@ -81,7 +80,7 @@ class SyncTest {
 
     @Test
     fun metricsAreValidVictoriaMetricsImportLines() {
-        val run = detail(DemoRuns(loop).defaults()[0])
+        val run = detail(ExampleRuns(loop).defaults()[0])
         val lines = MetricsExport.importBody(run, "device-1").lines()
         val names = lines.map {
             Json.parseToJsonElement(it).jsonObject["metric"]!!.jsonObject["__name__"]!!.jsonPrimitive.content
@@ -99,7 +98,7 @@ class SyncTest {
     @Test
     fun importRoundTripsAnExport() {
         val schedule = Schedule("p", repeats = 7, runSeconds = 210, walkSeconds = 90, warmupSeconds = 60)
-        val runs = DemoRuns(loop).defaults().map {
+        val runs = ExampleRuns(loop).defaults().map {
             it.copy(schedule = schedule.label, plan = schedule, barometer = true)
         }
         val (result, imported) = import(export(runs.map { RunDocument.from(detail(it)) }))
@@ -119,7 +118,7 @@ class SyncTest {
 
     @Test
     fun importSkipsDuplicatesAndBrokenRuns() {
-        val runs = DemoRuns(loop).defaults()
+        val runs = ExampleRuns(loop).defaults()
         val docs = runs.map { RunDocument.from(detail(it)) }
         val broken = docs[1].copy(id = "broken", track = docs[1].track.copy(lat = docs[1].track.lat.drop(1)))
         val (result, imported) = import(export(docs + broken + docs[0]), setOf(runs[0].id))
@@ -129,7 +128,7 @@ class SyncTest {
 
     @Test
     fun importReadsOneRunAndRejectsOtherFiles() {
-        val doc = RunDocument.from(detail(DemoRuns(loop).defaults()[0]))
+        val doc = RunDocument.from(detail(ExampleRuns(loop).defaults()[0]))
         assertEquals(listOf(doc.id), import(PacerJson.encodeToString(doc)).second.map { it.id })
         assertNull(import("""{"hello":"world"}""").first)
         assertNull(import("not json").first)
@@ -143,7 +142,7 @@ class SyncTest {
     /** Runs before the damage are kept and the result says the file was not complete. */
     @Test
     fun importKeepsTheRunsBeforeTheDamage() {
-        val runs = DemoRuns(loop).defaults()
+        val runs = ExampleRuns(loop).defaults()
         val good = export(runs.map { RunDocument.from(detail(it)) })
         val (result, imported) = import(good.replaceAfterLast("\"lon\"", "oops"))
         assertEquals(listOf(runs[0].id), imported.map { it.id })
@@ -153,7 +152,7 @@ class SyncTest {
     /** The runs arrive while the file is still being read, so its size does not matter for memory. */
     @Test
     fun importHandsOverEachRunBeforeReadingTheNext() {
-        val json = export(DemoRuns(loop).defaults().map { RunDocument.from(detail(it)) }).toByteArray()
+        val json = export(ExampleRuns(loop).defaults().map { RunDocument.from(detail(it)) }).toByteArray()
         var read = 0
         val readAtSave = mutableListOf<Int>()
         fun open() = object : ByteArrayInputStream(json) {
@@ -177,7 +176,7 @@ class SyncTest {
             ExportUnits(imperial = true, speed = true, h12 = false, date = "iso", fahrenheit = true),
             ExportUnits.from(chosen, phone24h = false, DateOrder.MONTH),
         )
-        val json = export(listOf(RunDocument.from(detail(DemoRuns(loop).defaults().first()))))
+        val json = export(listOf(RunDocument.from(detail(ExampleRuns(loop).defaults().first()))))
         val units = Json.parseToJsonElement(json).jsonObject.getValue("units").jsonObject
         assertEquals(setOf("imperial", "speed", "h12", "date", "fahrenheit"), units.keys)
         assertEquals(1, import(json).first?.imported)

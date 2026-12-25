@@ -12,6 +12,7 @@ import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.TrackPoint
 import net.simoncor.pacer.domain.Weather
 import net.simoncor.pacer.sync.PacerJson
+import net.simoncor.pacer.sync.ServerRun
 
 /** A stored run with its track, for the detail screen. */
 data class RunDetail(val run: RunEntity, val points: List<TrackPoint>, val segments: List<Segment>)
@@ -55,6 +56,8 @@ class RunRepository(private val dao: RunDao) {
             uuid = run.id,
             startTime = run.startTime,
             endTime = run.endTime,
+            name = run.name,
+            namedAt = run.namedAt,
             runDistanceM = run.runDistanceM,
             walkDistanceM = run.walkDistanceM,
             movingTimeMs = run.movingTimeMs,
@@ -137,11 +140,29 @@ class RunRepository(private val dao: RunDao) {
     /** Paired with a new server: every run may still have to go there. */
     suspend fun resetSync() = dao.resetSync()
 
-    /** Puts right what this phone thinks the server has; [onServer] are the ids it really has. */
-    suspend fun compareWith(onServer: Set<String>) = dao.syncStates().forEach { (uuid, state) ->
-        when {
-            uuid in onServer && state != SyncState.SYNCED.name -> markSynced(uuid)
-            uuid !in onServer && state == SyncState.SYNCED.name -> setSyncState(uuid, SyncState.PENDING)
+    fun name(id: Long): Flow<String?> = dao.observeName(id).distinctUntilChanged()
+
+    /** Null or blank takes the name away. */
+    suspend fun rename(id: Long, name: String?, now: Long = System.currentTimeMillis()) =
+        dao.rename(id, cleanName(name), now)
+
+    /**
+     * Puts right what this phone thinks the server has; [onServer] are the runs it really has. Of two names for a run,
+     * the one that was chosen last stays.
+     */
+    suspend fun compareWith(onServer: Collection<ServerRun>) {
+        val there = onServer.associateBy { it.id }
+        dao.syncStates().forEach { (uuid, state, namedAt) ->
+            val run = there[uuid]
+            val (here, server) = (namedAt ?: 0) to (run?.namedMs ?: 0)
+            if (run != null && server > here) {
+                dao.takeName(uuid, cleanName(run.name), server, System.currentTimeMillis())
+            }
+            val wanted = if (run != null && here <= server) SyncState.SYNCED else SyncState.PENDING
+            when {
+                run == null && state != SyncState.SYNCED.name -> Unit
+                state != wanted.name -> setSyncState(uuid, wanted)
+            }
         }
     }
 
@@ -149,6 +170,14 @@ class RunRepository(private val dao: RunDao) {
         dao.setSyncState(uuid, state.name, System.currentTimeMillis())
 
     companion object {
+        /** The server cuts off longer ones as well. */
+        const val MAX_NAME = 100
+
+        private val spaces = Regex("""[\s\p{Cntrl}]+""")
+
+        fun cleanName(name: String?): String? =
+            name?.replace(spaces, " ")?.trim()?.take(MAX_NAME)?.trim()?.ifEmpty { null }
+
         /** What is in [RunEntity.weather]. */
         fun weatherOf(json: String?): Weather? =
             json?.let { runCatching { PacerJson.decodeFromString<Weather>(it) }.getOrNull() }

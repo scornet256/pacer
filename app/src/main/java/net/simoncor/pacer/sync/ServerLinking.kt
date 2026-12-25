@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.simoncor.pacer.BuildConfig
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
 import net.simoncor.pacer.ui.mayUseLocalNetwork
@@ -36,7 +35,7 @@ object ServerLinking {
     /** Starts with the [text] of a QR code. */
     fun open(app: PacerApplication, text: String) {
         app.appScope.launch {
-            val link = ServerLink.parse(text, allowHttp = BuildConfig.DEBUG)
+            val link = ServerLink.parse(text)
             val paired = app.server.current()?.takeIf { !it.refused }
             if (link == null) {
                 say(app, R.string.server_not_a_code)

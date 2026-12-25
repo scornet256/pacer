@@ -20,6 +20,8 @@ data class RunDocument(
     val startTime: String,
     val endTime: String,
     val name: String? = null,
+    /** When the user chose the name; the last choice wins. */
+    val namedAt: String? = null,
     val demo: Boolean = false,
     val schedule: String? = null,
     /** The whole plan, warm-up and cool-down included; absent for free runs and runs saved before v0.16.0. */
@@ -81,6 +83,7 @@ data class RunDocument(
                 startTime = iso(run.startTime),
                 endTime = iso(run.endTime),
                 name = run.name,
+                namedAt = run.namedAt?.let(::iso),
                 demo = run.isDemo,
                 schedule = run.schedule,
                 plan = run.plan?.let { runCatching { PacerJson.decodeFromString<Schedule>(it) }.getOrNull() },

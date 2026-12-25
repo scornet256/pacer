@@ -9,6 +9,7 @@ import androidx.sqlite.execSQL
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -25,6 +26,7 @@ import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.domain.Weather
 import net.simoncor.pacer.sync.RunDocument
 import net.simoncor.pacer.sync.RunImport
+import net.simoncor.pacer.sync.ServerRun
 import net.simoncor.pacer.sync.WeatherLookup
 import net.simoncor.pacer.tracking.Fix
 import net.simoncor.pacer.tracking.RunTracker
@@ -85,10 +87,39 @@ class RunDatabaseTest {
         runs.markLocal("deleted")
         assertEquals(listOf("b"), runs.pendingSync().map { it.uuid })
         // The server has b after all, and lost a.
-        runs.compareWith(setOf("b", "restored"))
+        runs.compareWith(listOf(ServerRun("b"), ServerRun("restored")))
         assertEquals(listOf("a"), runs.pendingSync().map { it.uuid })
         runs.resetSync()
         assertEquals(setOf("a", "b", "deleted", "restored"), runs.pendingSync().map { it.uuid }.toSet())
+        db.close()
+    }
+
+    @Test
+    fun theLastNameWins() = runBlocking {
+        val db = open("new.db")
+        val runs = RunRepository(db.runDao())
+        val id = runs.save(run().copy(id = "a"), synced = true)
+        val demo = runs.save(run().copy(id = "demo", isDemo = true))
+        runs.rename(id, "  park run\nwith my dad ", now = 5_000)
+        runs.rename(demo, "mine", now = 5_000)
+        assertEquals("park run with my dad", runs.name(id).first())
+        assertEquals("the server has to hear it", listOf("a"), runs.pendingSync().map { it.uuid })
+
+        fun server(name: String?, at: Long) = listOf(ServerRun("a", name, Instant.ofEpochMilli(at).toString()))
+        // The website had an older name, and later a newer one.
+        runs.compareWith(server("old", 4_000))
+        assertEquals("park run with my dad", runs.name(id).first())
+        assertEquals(1, runs.waitingCount.first())
+        runs.compareWith(server("from the site", 6_000))
+        assertEquals("from the site", runs.name(id).first())
+        assertEquals(0, runs.waitingCount.first())
+        // Taken away there, and given again here with a clock that is behind.
+        runs.compareWith(server(null, 7_000))
+        assertEquals(null, runs.name(id).first())
+        runs.rename(id, "here", now = 10)
+        val doc = RunDocument.from(runs.detail(id)!!)
+        assertEquals("here" to "1970-01-01T00:00:07.001Z", doc.name to doc.namedAt)
+        assertEquals(7_001L, RunImport.toRecordedRun(doc)?.namedAt)
         db.close()
     }
 

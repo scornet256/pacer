@@ -17,7 +17,8 @@ The device has a random `deviceId`, created once on first use.
 
 The backup and source of truth on the server. One JSON document per run, in `sync/RunDocument.kt`:
 
-- `id`, `startTime`, `endTime` (ISO 8601), `name`, `demo`.
+- `id`, `startTime`, `endTime` (ISO 8601), `demo`.
+- `name`, what the user calls the run, and `namedAt`, when that was chosen. Absent for a run without a name.
 - `weather`, once it was looked up: `code` (WMO 4677), `tempC`, `windKmh`, `windFrom` (degrees), `day`.
 - `summary`: `distanceM`, `runDistanceM`, `walkDistanceM`, `durationS`, `movingS`, `breakS`, `breaks`.
 - `segments`: `index`, `type` (`RUN`, `WALK`, `STAND`), `startTime`, `endTime`, `distanceM`, `auto`.
@@ -62,8 +63,11 @@ should keep the run documents as the source and only aggregate per-run metrics i
 optional and you run it yourself; its readme describes the API. There is no account and no password:
 
 - *Pairing.* The website shows a QR code. After the app has scanned it, the website shows 6 digits, and typing those in
-  the app gives the phone a key of its own. A phone that is new to the server gets a space there with only its own
+  the app gives the phone a key of its own. A phone that is new to the server gets a profile there with only its own
   runs, and the browser is logged in to it. After that, scanning the code logs a browser in.
+- *The address.* It is in the QR code, so any server works without typing one. It needs HTTPS; plain `http`, as in
+  `http://192.168.1.20:8080`, is only accepted for private addresses and names, with a warning. The server has to know
+  that address too, as its `PACER_URL`.
 - *A second phone.* The code in the settings of the website connects another phone to the same runs. Each phone sends
   what it has; *Restore* gets the runs of the other.
 - *Another profile.* Starting from a backup file on the login page makes a new profile. A phone that is connected to
@@ -72,6 +76,8 @@ optional and you run it yourself; its readme describes the API. There is no acco
   scanned again. A phone that is removed on the website cannot come back that way.
 - *Sending.* `sync/ServerJob.kt` sends the `PENDING` runs after a run, or once there is a connection. The user's own
   schedules go along. *Sync now* also compares with what the server really has.
+- *Names.* A run can get a name on the phone and on the website. The one that was chosen last wins: the phone takes over
+  newer names from the server whenever it syncs.
 - *Deleting.* A run deleted on the phone stays on the server. One deleted on the website stays on the phone, and is not
   sent again (`LOCAL`).
 - *Restoring.* Only on request, and it only adds runs that are not on the phone.

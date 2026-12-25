@@ -64,6 +64,7 @@ fun SettingsScreen() {
     val save: Save = { change -> scope.launch { app.settings.change() } }
     val settings by app.settings.settings.collectAsStateWithLifecycle(Settings())
     val demoCount by app.runs.demoCount.collectAsStateWithLifecycle(0)
+    val demoBusy by app.demoBusy.collectAsStateWithLifecycle()
     // Pull to refresh re-runs the version check and re-reads permissions and sensors.
     var refreshes by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
@@ -248,18 +249,16 @@ fun SettingsScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FilledTonalButton(
-                    onClick = {
-                        scope.launch {
-                            if (demoCount > 0) app.runs.deleteDemoRuns() else app.addDemoRuns()
-                        }
-                    },
+                    enabled = !demoBusy,
+                    onClick = { app.setDemoRuns(present = demoCount == 0) },
                 ) {
                     Text(stringResource(if (demoCount > 0) R.string.demo_remove else R.string.demo_add))
                 }
             }
 
-            SettingsCard(stringResource(R.string.settings_app_version)) {
+            SettingsCard(stringResource(R.string.settings_about)) {
                 AppVersion(latest, checked)
+                Credits()
             }
         }
     }

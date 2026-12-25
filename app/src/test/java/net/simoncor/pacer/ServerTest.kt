@@ -48,18 +48,31 @@ class ServerTest {
     @Test
     fun onlyTheQrCodeOfAServerIsALink() {
         val link = ServerLink("https://pacer.example.com", "ABC")
-        assertEquals(link, ServerLink.parse("https://pacer.example.com/link#ABC", allowHttp = false))
-        assertEquals(link, ServerLink.parse("pacer:https://pacer.example.com/link#ABC", allowHttp = false))
-        assertEquals("http://10.0.2.2:8080", ServerLink.parse("http://10.0.2.2:8080/link#A", allowHttp = true)?.base)
+        assertEquals(link, ServerLink.parse("https://pacer.example.com/link#ABC"))
+        assertEquals(link, ServerLink.parse("pacer:https://pacer.example.com/link#ABC"))
+        listOf(
+            "http://192.168.1.20:8080", "http://10.0.2.2:8080", "http://172.16.0.1", "http://100.100.1.2:8080",
+            "http://[fd00::1]:8080", "http://[fe80::1]", "http://localhost:8080", "http://nas:8080",
+            "http://pacer01.example.internal:8080", "http://Pacer.local",
+        ).forEach {
+            val home = ServerLink.parse("$it/link#A")
+            assertEquals(it, home?.base)
+            assertEquals(false, home?.encrypted)
+        }
         listOf(
             "http://pacer.example.com/link#ABC",
+            "http://8.8.8.8:8080/link#ABC",
+            "http://172.32.0.1/link#ABC",
+            "http://192.168.1.example.com/link#ABC",
+            "http://[2001:db8::1]/link#ABC",
+            "ftp://192.168.1.20/link#ABC",
             "https://pacer.example.com/link",
             "https://pacer.example.com/other#ABC",
             "https://user@pacer.example.com/link#ABC",
             "WIFI:S:home;;",
             "not a link",
             "",
-        ).forEach { assertNull(it, ServerLink.parse(it, allowHttp = false)) }
+        ).forEach { assertNull(it, ServerLink.parse(it)) }
     }
 
     @Test
@@ -93,7 +106,7 @@ class ServerTest {
     @Test
     fun listsAreRead() {
         answer = 200 to """{"runs":[{"id":"a","startTime":"2026-12-24T18:00:00Z","distanceM":5000},{"id":"b"}]}"""
-        assertEquals(setOf("a", "b"), client.runs())
+        assertEquals(listOf("a", "b"), client.runs().map { it.id })
         answer = 200 to """[{"id":"p","repeats":7,"runSeconds":210,"walkSeconds":90}]"""
         assertEquals(listOf(Schedule("p", 7, 210, 90)), client.schedules())
     }

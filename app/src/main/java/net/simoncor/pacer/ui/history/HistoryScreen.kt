@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
@@ -68,8 +69,6 @@ import net.simoncor.pacer.ui.FloatingBarClearance
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.common.EmptyState
 import net.simoncor.pacer.ui.common.currentLocale
-
-fun RunEntity.title(format: Formatter): String = name ?: format.fullDate(startTime)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -334,23 +333,32 @@ private fun RunListItem(
             }
         },
         supportingContent = {
-            Row {
+            Column {
+                Row {
+                    Text(
+                        Formatter.clock(run.durationMs),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "  ·  ",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        format.distance(run.totalDistanceM),
+                        color = MaterialTheme.colorScheme.tertiary,
+                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 Text(
-                    Formatter.clock(run.durationMs),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    "  ·  ",
+                    run.name ?: run.schedule ?: stringResource(R.string.schedule_free),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    format.distance(run.totalDistanceM),
-                    color = MaterialTheme.colorScheme.tertiary,
-                    fontWeight = FontWeight.Medium,
-                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         },
@@ -370,7 +378,7 @@ private fun RunListItem(
             null
         },
     ) {
-        Text(run.title(format).replaceFirstChar { it.titlecase(locale) })
+        Text(format.fullDate(run.startTime).replaceFirstChar { it.titlecase(locale) })
     }
 }
 

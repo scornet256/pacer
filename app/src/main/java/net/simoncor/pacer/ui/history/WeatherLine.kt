@@ -14,9 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import net.simoncor.pacer.R
 import net.simoncor.pacer.domain.Formatter
@@ -59,19 +56,4 @@ internal fun WeatherLine(weather: Weather, format: Formatter) {
             )
         }
     }
-}
-
-/** Where the weather comes from; its licence asks for this. */
-@Composable
-internal fun WeatherSource() {
-    val before = stringResource(R.string.weather_by)
-    Text(
-        buildAnnotatedString {
-            append(before)
-            append(" ")
-            withLink(LinkAnnotation.Url("https://open-meteo.com/")) { append("Open-Meteo.com") }
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }

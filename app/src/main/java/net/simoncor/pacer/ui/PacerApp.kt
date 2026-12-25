@@ -58,6 +58,7 @@ fun PacerApp() {
     // Keeps each tab's scroll position and choices while another tab or a run is open.
     val tabStates = rememberSaveableStateHolder()
 
+    DemoQuestion()
     ServerLinkDialog()
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {

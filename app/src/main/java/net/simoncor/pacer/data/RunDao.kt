@@ -7,7 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
-data class RunSyncState(val uuid: String, val syncState: String)
+data class RunSyncState(val uuid: String, val syncState: String, val namedAt: Long?)
 
 /** When and where to look up the weather for. */
 data class RunMoment(val id: Long, val startTime: Long, val endTime: Long, val lat: Double, val lon: Double)
@@ -38,7 +38,7 @@ interface RunDao {
     @Query("UPDATE runs SET syncState = :state, updatedAt = :now WHERE uuid = :uuid")
     suspend fun setSyncState(uuid: String, state: String, now: Long)
 
-    @Query("SELECT uuid, syncState FROM runs WHERE isDemo = 0")
+    @Query("SELECT uuid, syncState, namedAt FROM runs WHERE isDemo = 0")
     suspend fun syncStates(): List<RunSyncState>
 
     @Query("UPDATE runs SET syncState = 'PENDING' WHERE isDemo = 0")
@@ -68,6 +68,19 @@ interface RunDao {
 
     @Query("SELECT weather FROM runs WHERE id = :id")
     fun observeWeather(id: Long): Flow<String?>
+
+    @Query("SELECT name FROM runs WHERE id = :id")
+    fun observeName(id: Long): Flow<String?>
+
+    /** A run the server had has to go there again. A clock that was ahead does not make this an older choice. */
+    @Query(
+        "UPDATE runs SET name = :name, namedAt = MAX(:now, COALESCE(namedAt, 0) + 1), updatedAt = :now, " +
+            "syncState = CASE syncState WHEN 'SYNCED' THEN 'PENDING' ELSE syncState END WHERE id = :id",
+    )
+    suspend fun rename(id: Long, name: String?, now: Long)
+
+    @Query("UPDATE runs SET name = :name, namedAt = :namedAt, updatedAt = :now WHERE uuid = :uuid")
+    suspend fun takeName(uuid: String, name: String?, namedAt: Long, now: Long)
 
     @Query("SELECT COUNT(*) FROM runs WHERE isDemo = 1")
     fun observeDemoCount(): Flow<Int>

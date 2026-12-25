@@ -42,6 +42,10 @@ data class RecordedRun(
     val barometer: Boolean = false,
     /** Known already when the run comes from a file or the server. */
     val weather: Weather? = null,
+    /** What the user calls it; some demo runs have one too. */
+    val name: String? = null,
+    /** When the user chose the name, in milliseconds. */
+    val namedAt: Long? = null,
 ) {
     val runDistanceM: Double get() = segments.filter { it.type == SegmentType.RUN }.sumOf { it.distanceM }
     val walkDistanceM: Double get() = segments.filter { it.type == SegmentType.WALK }.sumOf { it.distanceM }

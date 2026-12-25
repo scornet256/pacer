@@ -73,7 +73,6 @@
     <string name="settings_weather">Weather</string>
     <string name="settings_weather_hint">Looks up the weather of each run once, at Open-Meteo.com. It gets the date and the place to within some 10 km, not your route.</string>
     <string name="weather_wind">wind %1$s</string>
-    <string name="weather_by">Weather by</string>
     <string name="sky_clear">Clear</string>
     <string name="sky_mostly_clear">Mostly clear</string>
     <string name="sky_partly_cloudy">Partly cloudy</string>
@@ -129,6 +128,8 @@
         <item quantity="other">%1$d selected</item>
     </plurals>
     <string name="history_delete_text">The route and stats are removed from Pacer. Runs already shared with Health Connect stay there.</string>
+    <string name="run_rename">Rename run</string>
+    <string name="run_rename_hint">Leave it empty for “%1$s”.</string>
     <string name="history_delete">Delete</string>
     <string name="history_cancel">Cancel</string>
     <string name="history_select_all">Select all</string>
@@ -137,11 +138,21 @@
         <item quantity="one">%1$d demo run in your history, marked as demo.</item>
         <item quantity="other">%1$d demo runs in your history, marked as demo.</item>
     </plurals>
-    <string name="demo_absent">No demo data. Add the two example runs around the Toolenburgerplas again?</string>
+    <string name="demo_absent">No demo data. Add a year of made-up runs all over the world, to see what Pacer shows?</string>
     <string name="demo_remove">Remove demo data</string>
     <string name="demo_add">Add demo data</string>
+    <string name="demo_ask_title">Start with demo data?</string>
+    <string name="demo_ask_text">A year of made-up runs all over the world, to see what Pacer shows. They are marked as demo, and you can add or remove them in the settings at any time.</string>
+    <string name="demo_ask_no">Start empty</string>
     <string name="demo_badge">Demo</string>
-    <string name="settings_app_version">App version</string>
+    <string name="settings_about">About Pacer</string>
+    <string name="credits_title">Thanks to</string>
+    <string name="credits_weather">Weather of your runs (CC BY 4.0)</string>
+    <string name="credits_map">Map data, by its contributors (ODbL)</string>
+    <string name="credits_tiles">Hosts the maps, free for everyone</string>
+    <string name="credits_maplibre">Draws the maps</string>
+    <string name="credits_kotlin">The language Pacer is written in</string>
+    <string name="credits_compose">Everything you see on the screen</string>
     <string name="settings_debug">Debug</string>
     <string name="debug_log">Debug log</string>
     <string name="debug_log_hint">Records GPS and sensor detail of each run on this phone, including your location. It is only shared when you share it.</string>
@@ -210,7 +221,7 @@
     <string name="settings_backup">Backup and sync</string>
     <string name="backup_hint">An export is one JSON file with all runs and your units. Importing adds the runs that are not on this phone yet.</string>
     <string name="server">Pacer server</string>
-    <string name="server_hint">Keeps a copy of your runs on your own server, and shows them on its website. Open that website, and scan its QR code to connect.</string>
+    <string name="server_hint">Keeps a copy of your runs on a Pacer server, and shows them on its website. Open pacer.simoncor.net, or the address of a server of your own, on a computer and scan its QR code. There is nothing to type here: the code has the address in it.</string>
     <string name="server_scan">Scan the QR code</string>
     <string name="server_login">Log in a browser</string>
     <string name="server_sync_now">Sync now</string>
@@ -226,6 +237,7 @@
     <string name="server_local_network">Pacer may not use your local network, so it cannot reach a server that is in the same house.</string>
     <string name="server_pair_title">Connect to %1$s</string>
     <string name="server_pair_text">Type the 6 digits that the website shows now.</string>
+    <string name="server_http">This server has no HTTPS, so others on the same network can read along. Only go on at home.</string>
     <string name="server_login_title">Log in a browser?</string>
     <string name="server_login_text">%1$s wants to see your runs on %2$s. Is that you? Then type the 6 digits it shows now.</string>
     <string name="server_move_title">Switch to another profile?</string>

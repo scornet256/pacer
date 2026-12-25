@@ -115,6 +115,8 @@ private fun DetailBody(
 ) {
     val format = LocalFormatter.current
     val run = detail.run
+    val locale = currentLocale()
+    val name = runName(run)
 
     Column(
         modifier = Modifier
@@ -123,14 +125,16 @@ private fun DetailBody(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column {
+            RunTitle(run, name)
             Text(
-                run.title(format).replaceFirstChar { it.titlecase(currentLocale()) },
-                style = MaterialTheme.typography.headlineSmall,
+                format.fullDate(run.startTime).replaceFirstChar { it.titlecase(locale) },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 listOfNotNull(
                     "${format.timeOfDay(run.startTime)} – ${format.timeOfDay(run.endTime)}",
-                    run.schedule,
+                    run.schedule.takeIf { name != null },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -204,7 +208,6 @@ private fun DetailBody(
                 splits.forEach { SplitRow(it, format, unitM, fastest) }
             }
         }
-        if (weather != null) WeatherSource()
         Spacer(Modifier.height(8.dp))
     }
 }

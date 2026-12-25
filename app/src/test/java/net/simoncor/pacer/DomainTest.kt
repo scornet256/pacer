@@ -4,7 +4,6 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
-import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.domain.AltitudeFusion
 import net.simoncor.pacer.domain.DateOrder
 import net.simoncor.pacer.domain.Formatter
@@ -26,8 +25,8 @@ import org.junit.Test
 
 class DomainTest {
     private val loop: List<LatLon> by lazy {
-        // Same file the app ships; a tiny parser keeps org.json (Android-only) out of the JVM test.
-        val text = File("src/main/res/raw/demo_loop.json").readText()
+        // A tiny parser keeps org.json (Android-only) out of the JVM test.
+        val text = File("src/test/resources/example_loop.json").readText()
         Regex("""\[(-?[\d.]+),(-?[\d.]+)]""").findAll(text).map {
             LatLon(it.groupValues[1].toDouble(), it.groupValues[2].toDouble())
         }.toList()
@@ -93,7 +92,7 @@ class DomainTest {
 
     @Test
     fun steadyDemoRun() {
-        val run = DemoRuns(loop).defaults()[0]
+        val run = ExampleRuns(loop).defaults()[0]
         assertEquals(1, run.segments.size)
         assertEquals(5020.0, run.runDistanceM, 1.0)
         assertEquals(30 * 60 + 12, run.points.size)
@@ -110,7 +109,7 @@ class DomainTest {
 
     @Test
     fun intervalDemoRun() {
-        val run = DemoRuns(loop).defaults()[1]
+        val run = ExampleRuns(loop).defaults()[1]
         assertEquals(13, run.segments.size)
         assertEquals(7, run.segments.count { it.type == SegmentType.RUN && it.durationMs == 210_000L })
         assertEquals(6, run.segments.count { it.type == SegmentType.WALK && it.durationMs == 90_000L })
