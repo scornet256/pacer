@@ -23,8 +23,11 @@ steps:
     commands:
       - "markdownlint-cli2 --config .markdownlint-cli2.jsonc"
 
-  # ktlint, android lint, unit tests and a debug build
+  # ktlint, android lint, unit tests and a debug build; not again after a merge, the pull request had it
   - name: "android"
+    when:
+      - event: "pull_request"
+      - event: "manual"
     # renovate: datasource=docker depName=ghcr.io/cirruslabs/android-sdk
     image: "cr.simoncor.net/ghcr/cirruslabs/android-sdk:36"
     depends_on:
