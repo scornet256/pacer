@@ -73,6 +73,9 @@ android {
         buildConfig = true
     }
 
+    // Compressed in the APK: an update is almost half as large to download, for a few MB more on the phone.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     testOptions {
         // android.util.Log and the like do nothing in the tests.
         unitTests.isReturnDefaultValues = true
