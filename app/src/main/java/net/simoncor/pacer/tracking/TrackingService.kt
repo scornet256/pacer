@@ -93,6 +93,24 @@ class TrackingService : Service() {
     private var pressureCount = 0
     private var lastPressure: Float? = null
     private val cues by lazy { CuePlayer(this) }
+
+    // Made once: the notification changes every second, and asking the system for these is not free.
+    private val openApp by lazy {
+        PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+    private val toggleBreak by lazy {
+        PendingIntent.getService(
+            this,
+            1,
+            Intent(this, TrackingService::class.java).setAction(ACTION_BREAK),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
 
     // Fixes arrive on their own thread: the sea-level conversion reads its model from disk, which the main thread
@@ -460,18 +478,6 @@ class TrackingService : Service() {
 
     private fun notification(live: LiveRun?): Notification {
         val format = Formatter(settings.units, settings.speedDisplay)
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val toggle = PendingIntent.getService(
-            this,
-            1,
-            Intent(this, TrackingService::class.java).setAction(ACTION_BREAK),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
         val stats = live?.stats
         val onBreak = stats != null && stats.state != SegmentType.RUN
         val position = live?.position
@@ -490,7 +496,7 @@ class TrackingService : Service() {
             .setSmallIcon(R.drawable.ic_stat_run)
             .setContentTitle(title)
             .setContentText(text)
-            .setContentIntent(open)
+            .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(
@@ -507,7 +513,7 @@ class TrackingService : Service() {
                 Notification.Action.Builder(
                     Icon.createWithResource(this, R.drawable.ic_stat_run),
                     getString(if (onBreak) R.string.action_resume else R.string.action_break),
-                    toggle,
+                    toggleBreak,
                 ).build(),
             )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
