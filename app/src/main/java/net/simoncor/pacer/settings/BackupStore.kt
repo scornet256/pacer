@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.map
 /** What stays in the folder. [count] is the number of daily files, null for all of them. */
 enum class Keep(val count: Int?) { LATEST(1), WEEK(7), MONTH(30), ALL(null) }
 
-enum class BackupProblem { NO_FOLDER, FAILED }
+enum class BackupProblem { NO_FOLDER, FAILED, OTHER_APP }
 
 /** The automatic backup. [mark] says which runs are in the last one, see `RunRepository.backupMark`. */
 data class AutoBackup(

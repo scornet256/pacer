@@ -242,6 +242,7 @@
     <string name="auto_backup_stopped">Automatic backup stopped</string>
     <string name="auto_backup_no_folder">Pacer cannot reach the backup folder any more. Choose a folder again.</string>
     <string name="auto_backup_failed">The backup failed. The phone may be full. Pacer tries again later.</string>
+    <string name="auto_backup_failed_remote">The app of this folder did not take the backup. Check that it works and has a connection, or choose a folder on this phone. Pacer tries again later.</string>
     <plurals name="auto_backup_fewer_title">
         <item quantity="one">Remove %1$d older backup?</item>
         <item quantity="other">Remove %1$d older backups?</item>

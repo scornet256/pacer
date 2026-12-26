@@ -13,7 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import net.simoncor.pacer.PacerApplication
 
-/** The automatic backup. Unlike [ServerJob] it needs no connection. */
+/** The automatic backup. Unlike [ServerJob] it needs no connection, unless the folder is one of an app that does. */
 class BackupJob : JobService() {
     private var work: Job? = null
 
@@ -49,10 +49,11 @@ class BackupJob : JobService() {
         /** Several changes shortly after each other, such as a run and then its weather, end up in one backup. */
         private const val SETTLE_MS = 30_000L
 
-        fun schedule(context: Context) {
+        fun schedule(context: Context, online: Boolean) {
             context.getSystemService(JobScheduler::class.java).schedule(
                 JobInfo.Builder(ID, ComponentName(context, BackupJob::class.java))
                     .setMinimumLatency(SETTLE_MS)
+                    .setRequiredNetworkType(if (online) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_NONE)
                     .build(),
             )
         }

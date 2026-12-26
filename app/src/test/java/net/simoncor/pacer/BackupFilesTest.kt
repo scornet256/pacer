@@ -16,13 +16,18 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class BackupFilesTest {
-    private class Folder(vararg names: String, val renames: Boolean = true) : BackupFolder {
+    private class Folder(vararg names: String, val renames: Boolean = true, override val remote: Boolean = false) :
+        BackupFolder {
         val content = names.associateWith { "old" }.toMutableMap()
         var full = false
 
         override fun files() = content.keys.map { BackupFolder.Entry(it, it) }
 
-        override fun create(name: String) = BackupFolder.Entry(name, name).also { content[name] = "" }
+        override fun create(name: String): BackupFolder.Entry {
+            if (remote && (name in content || !name.endsWith(".gz"))) throw IOException("refused")
+            content[name] = ""
+            return BackupFolder.Entry(name, name)
+        }
 
         override fun open(file: BackupFolder.Entry): OutputStream = object : ByteArrayOutputStream() {
             override fun close() {
@@ -32,6 +37,7 @@ class BackupFilesTest {
         }
 
         override fun rename(file: BackupFolder.Entry, name: String): Boolean {
+            if (remote) throw IOException("still sending")
             if (renames) content[name] = content.remove(file.id).orEmpty()
             return renames
         }
@@ -86,6 +92,16 @@ class BackupFilesTest {
         val folder = Folder("pacer-backup.json.gz", renames = false)
         publish(folder, Keep.LATEST)
         assertEquals(mapOf("pacer-backup.json.gz" to "new"), folder.content)
+    }
+
+    @Test
+    fun aFolderOfAnotherAppGetsTheFileItself() {
+        val folder = Folder("pacer-2026-12-25.json.gz", "pacer-backup.json.gz", "holiday.jpg", remote = true)
+        repeat(2) { publish(folder, Keep.WEEK) }
+        assertEquals(
+            mapOf("pacer-2026-12-25.json.gz" to "old", "holiday.jpg" to "old", "pacer-2026-12-26.json.gz" to "new"),
+            folder.content,
+        )
     }
 
     @Test

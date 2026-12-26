@@ -35,8 +35,10 @@ object FolderBackup {
     /** Plans a backup whenever the runs are not the ones in the last backup. Does not return. */
     suspend fun watch(app: PacerApplication) = combine(app.runs.backupMark, app.backup.state) { runs, state ->
         // Without the problem and the time: a backup that failed has its own next try.
-        runs?.takeIf { state.folder != null && it != state.mark }?.let { listOf(it, state.folder, state.mark) }
-    }.distinctUntilChanged().collect { if (it != null) BackupJob.schedule(app) }
+        state.folder?.takeIf { runs != null && runs != state.mark }?.let { Triple(it, runs, state.mark) }
+    }.distinctUntilChanged().collect { plan ->
+        if (plan != null) BackupJob.schedule(app, online = PickedFolder(app, plan.first.toUri()).remote)
+    }
 
     /**
      * Makes one now. Returns the number of runs in it: 0 when nothing was written, because there are no runs or, with
@@ -63,7 +65,11 @@ object FolderBackup {
                 }
             } catch (e: IOException) {
                 Log.w("Pacer", "The automatic backup failed", e)
-                val problem = if (e is NoFolder) BackupProblem.NO_FOLDER else BackupProblem.FAILED
+                val problem = when {
+                    e is NoFolder -> BackupProblem.NO_FOLDER
+                    folder.remote -> BackupProblem.OTHER_APP
+                    else -> BackupProblem.FAILED
+                }
                 val times = app.backup.setProblem(problem)
                 if (times == if (e is NoFolder) 1 else PATIENCE) BackupNotice.show(app, problem)
                 throw e

@@ -41,7 +41,8 @@ Settings > Automatic backup writes the same bundle, compressed, to a folder from
   no new file.
 - *What stays.* `pacer-backup.json.gz`, replaced every time, or one `pacer-YYYY-MM-DD.json.gz` per day: the newest 7, the
   newest 30 or all. Other files in the folder are never touched.
-- *Replacing.* The new file is written as a whole (`.part`) before the old one goes.
+- *Replacing.* The new file is written as a whole (`.part`) before the old one goes. In a folder of another app, such as
+  one picked inside Nextcloud, Pacer writes straight to the file: Nextcloud refuses names that end in `.part`.
 - *A phone without runs* writes nothing. When the folder already has a backup with runs that are not on the phone, Pacer
   asks whether to import it first.
 - *Trouble.* When the folder is gone, or a backup failed three times in a row, there is a notification.

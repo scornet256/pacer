@@ -8,6 +8,9 @@ import net.simoncor.pacer.settings.Keep
 
 /** A folder the user picked. Everything in it throws an [IOException] when it does not work. */
 interface BackupFolder {
+    /** It is one of another app, that sends what is written there to its own server. */
+    val remote: Boolean
+
     /** The files in it: name to what [open], [rename] and [delete] want. */
     fun files(): List<Entry>
 
@@ -45,10 +48,23 @@ object BackupFiles {
 
     /**
      * Puts [backup] in the [folder] and then removes what is outdated. The file it replaces stays until the new one is
-     * there as a whole.
+     * there as a whole. Not in a [BackupFolder.remote] one: Nextcloud refuses the name of an unfinished file, and loses
+     * one that gets another name while it is still being sent.
      */
     fun publish(folder: BackupFolder, backup: File, keep: Keep, today: LocalDate) {
         val name = name(keep, today)
+        if (folder.remote) overwrite(folder, name, backup) else replace(folder, name, backup)
+        val files = folder.files()
+        val old = outdated(files.map { it.name }, keep, name).toSet()
+        files.filter { it.name in old || unfinished.matches(it.name) }.forEach(folder::delete)
+    }
+
+    private fun overwrite(folder: BackupFolder, name: String, backup: File) {
+        val file = folder.files().find { it.name == name } ?: folder.create(name)
+        folder.open(file).use { out -> backup.inputStream().use { it.copyTo(out) } }
+    }
+
+    private fun replace(folder: BackupFolder, name: String, backup: File) {
         val part = folder.create(name + PART)
         write(folder, part, backup)
         folder.files().filter { it.name == name }.forEach(folder::delete)
@@ -56,9 +72,6 @@ object BackupFiles {
             write(folder, folder.create(name), backup)
             folder.delete(part)
         }
-        val files = folder.files()
-        val old = outdated(files.map { it.name }, keep, name).toSet()
-        files.filter { it.name in old || unfinished.matches(it.name) }.forEach(folder::delete)
     }
 
     private fun write(folder: BackupFolder, to: BackupFolder.Entry, backup: File) {

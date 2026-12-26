@@ -12,6 +12,8 @@ class PickedFolder(context: Context, private val tree: Uri) : BackupFolder {
     private val resolver = context.contentResolver
     private val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
 
+    override val remote = tree.authority != STORAGE
+
     /** Whether Pacer may still write there and the folder still exists. */
     fun reachable(): Boolean = resolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission } &&
         try {
@@ -36,8 +38,27 @@ class PickedFolder(context: Context, private val tree: Uri) : BackupFolder {
     override fun files(): List<BackupFolder.Entry> {
         val children =
             DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        return query(children, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID)
+        val columns = arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID)
+        return (if (remote) settled(children, columns) else query(children, *columns))
             .map { (name, id) -> BackupFolder.Entry(name, id) }
+    }
+
+    /**
+     * An app with a server first answers with what it knew, and asks its server meanwhile. The first answer stays open,
+     * because closing it can make the app stop asking.
+     */
+    private fun settled(children: Uri, columns: Array<String>): List<List<String>> = reaching {
+        resolver.query(children, columns, null, null, null)?.use { first ->
+            var loading = first.extras.getBoolean(DocumentsContract.EXTRA_LOADING)
+            var tries = 0
+            while (loading && tries++ < TRIES) {
+                Thread.sleep(PAUSE_MS)
+                loading = resolver.query(children, columns, null, null, null)?.use {
+                    it.extras.getBoolean(DocumentsContract.EXTRA_LOADING)
+                } ?: false
+            }
+        }
+        query(children, *columns)
     }
 
     fun uri(file: BackupFolder.Entry): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, file.id)
@@ -79,6 +100,8 @@ class PickedFolder(context: Context, private val tree: Uri) : BackupFolder {
 
     companion object {
         private const val STORAGE = "com.android.externalstorage.documents"
+        private const val TRIES = 10
+        private const val PAUSE_MS = 500L
 
         /** Where the picker opens the first time: Android does not allow the top of the storage. */
         val start: Uri = DocumentsContract.buildDocumentUri(STORAGE, "primary:Documents")

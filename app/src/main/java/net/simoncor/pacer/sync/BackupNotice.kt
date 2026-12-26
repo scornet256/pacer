@@ -51,4 +51,5 @@ val BackupProblem.text: Int
     get() = when (this) {
         BackupProblem.NO_FOLDER -> R.string.auto_backup_no_folder
         BackupProblem.FAILED -> R.string.auto_backup_failed
+        BackupProblem.OTHER_APP -> R.string.auto_backup_failed_remote
     }
