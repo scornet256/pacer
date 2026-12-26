@@ -7,6 +7,9 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+/** What can change about a run that is in a backup; its track cannot. */
+data class RunMark(val uuid: String, val name: String?, val namedAt: Long?, val weather: String?)
+
 data class RunSyncState(val uuid: String, val syncState: String, val namedAt: Long?)
 
 /** When and where to look up the weather for. */
@@ -31,6 +34,12 @@ interface RunDao {
 
     @Query("SELECT id FROM runs ORDER BY startTime")
     suspend fun ids(): List<Long>
+
+    @Query("SELECT id FROM runs WHERE isDemo = 0 ORDER BY startTime")
+    suspend fun ownIds(): List<Long>
+
+    @Query("SELECT uuid, name, namedAt, weather FROM runs WHERE isDemo = 0 ORDER BY uuid")
+    fun observeMarks(): Flow<List<RunMark>>
 
     @Query("SELECT uuid FROM runs")
     suspend fun uuids(): List<String>

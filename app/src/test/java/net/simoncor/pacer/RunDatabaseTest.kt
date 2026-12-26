@@ -219,4 +219,21 @@ class RunDatabaseTest {
             db.execSQL("PRAGMA user_version = $version")
         }
     }
+
+    @Test
+    fun theBackupMarkFollowsTheOwnRuns() = runBlocking {
+        val db = open("mark.db")
+        val runs = RunRepository(db.runDao())
+        assertEquals(null, runs.backupMark.first())
+        runs.save(run().copy(id = "demo", isDemo = true))
+        assertEquals(null, runs.backupMark.first())
+        val id = runs.save(run().copy(id = "a"))
+        val before = runs.backupMark.first()
+        runs.markSynced("a")
+        assertEquals(before, runs.backupMark.first())
+        runs.rename(id, "Dunes")
+        assertEquals(false, before == runs.backupMark.first())
+        assertEquals(listOf(id), runs.ownIds())
+        db.close()
+    }
 }

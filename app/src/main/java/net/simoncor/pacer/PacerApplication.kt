@@ -15,8 +15,10 @@ import net.simoncor.pacer.data.PacerDatabase
 import net.simoncor.pacer.data.RunRepository
 import net.simoncor.pacer.demo.DemoRuns
 import net.simoncor.pacer.health.HealthConnect
+import net.simoncor.pacer.settings.BackupStore
 import net.simoncor.pacer.settings.ServerStore
 import net.simoncor.pacer.settings.SettingsRepository
+import net.simoncor.pacer.sync.FolderBackup
 import net.simoncor.pacer.sync.ServerJob
 import net.simoncor.pacer.sync.WeatherLookup
 import net.simoncor.pacer.tracking.DebugTrace
@@ -28,6 +30,7 @@ class PacerApplication : Application() {
     val runs: RunRepository by lazy { RunRepository(PacerDatabase.create(this).runDao()) }
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
     val server: ServerStore by lazy { ServerStore(this) }
+    val backup: BackupStore by lazy { BackupStore(this) }
 
     /** True while the demo runs are being added or removed. */
     val demoBusy = MutableStateFlow(false)
@@ -45,6 +48,7 @@ class PacerApplication : Application() {
             syncRuns()
         }
         appScope.launch { runs.fillCountries { resources.openRawResource(R.raw.borders) } }
+        appScope.launch { FolderBackup.watch(this@PacerApplication) }
         // A crash during a run with the debug log on lands in that log first.
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->

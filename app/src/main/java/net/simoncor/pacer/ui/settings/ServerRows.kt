@@ -213,7 +213,7 @@ private fun Paired(server: Server, busy: Boolean, app: PacerApplication, onScan:
 }
 
 @Composable
-private fun Confirm(title: String, text: String, button: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun Confirm(title: String, text: String, button: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

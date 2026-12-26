@@ -2,22 +2,17 @@ package net.simoncor.pacer.sync
 
 import android.database.SQLException
 import android.net.Uri
-import android.text.format.DateFormat
 import android.util.Log
 import android.widget.Toast
 import java.io.IOException
-import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import net.simoncor.pacer.BuildConfig
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
-import net.simoncor.pacer.settings.phoneDateOrder
 
 /** Export, import and sync from Settings. They belong to the app, not the screen: leaving Settings does not cut them off. */
 object Backup {
@@ -28,27 +23,9 @@ object Backup {
 
     fun export(app: PacerApplication, uri: Uri) = start(app) {
         try {
-            val ids = app.runs.ids().iterator()
-            val header = ExportHeader(
-                exportedAt = Instant.now().toString(),
-                deviceId = app.settings.deviceId(),
-                appVersion = BuildConfig.VERSION_NAME,
-                units = ExportUnits.from(
-                    app.settings.settings.first(),
-                    DateFormat.is24HourFormat(app),
-                    phoneDateOrder(),
-                ),
-            )
             // "wt" also empties the file, for when an older, longer export is replaced.
             val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no output stream")
-            val count = out.use {
-                RunExport.write(it, header) {
-                    // A run deleted since the list was made is skipped.
-                    var run: RunDocument? = null
-                    while (run == null && ids.hasNext()) run = app.runs.detail(ids.next())?.let(RunDocument::from)
-                    run
-                }
-            }
+            val count = out.use { FolderBackup.export(app, it, app.runs.ids()) }
             app.resources.getQuantityString(R.plurals.backup_done, count, count)
         } catch (e: IOException) {
             failed(app, e, R.string.backup_failed)
@@ -57,7 +34,8 @@ object Backup {
         }
     }
 
-    fun import(app: PacerApplication, uri: Uri) = start(app) {
+    /** [then] follows when the whole file was read. */
+    fun import(app: PacerApplication, uri: Uri, then: suspend () -> Unit = {}) = start(app) {
         try {
             val result = RunImport.read(
                 open = { app.contentResolver.openInputStream(uri) ?: throw IOException("no input stream") },
@@ -67,6 +45,7 @@ object Backup {
             )
             app.syncRuns()
             app.addWeather()
+            if (result?.complete == true) then()
             if (result == null) app.getString(R.string.import_not_pacer) else message(app, result)
         } catch (e: IOException) {
             failed(app, e, R.string.import_failed)
@@ -74,6 +53,24 @@ object Backup {
             failed(app, e, R.string.import_failed)
         } catch (e: SQLException) {
             failed(app, e, R.string.import_failed)
+        }
+    }
+
+    /** The automatic backup, but now. */
+    fun toFolder(app: PacerApplication) = start(app) {
+        try {
+            val count = FolderBackup.run(app)
+            if (count == 0) {
+                app.getString(R.string.auto_backup_none)
+            } else {
+                app.resources.getQuantityString(R.plurals.auto_backup_done, count, count)
+            }
+        } catch (e: FolderBackup.NoFolder) {
+            failed(app, e, R.string.auto_backup_no_folder)
+        } catch (e: IOException) {
+            failed(app, e, R.string.auto_backup_failed)
+        } catch (e: SQLException) {
+            failed(app, e, R.string.auto_backup_failed)
         }
     }
 

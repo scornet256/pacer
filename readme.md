@@ -14,6 +14,7 @@ Your data stays on your phone.
 
 ## Features
 
+- **Automatic backup** to a folder, for Nextcloud and the like ([docs/sync.md](docs/sync.md))
 - **Automatic break detection**
 - **Debug log** ([docs/debug-log.md](docs/debug-log.md))
 - **Export/Import**
@@ -58,7 +59,8 @@ Android's own backup is on (system settings), Android also keeps a copy of your 
 in your Google account. All other network traffic is for map tiles from [OpenFreeMap](https://openfreemap.org), a
 check for the latest release on this repo when you open Settings, and the weather of each run from
 [Open-Meteo](https://open-meteo.com) (CC BY 4.0). That is asked for once per run, with the date and the place rounded to
-some 10 km, and can be turned off in Settings. Health Connect sharing and JSON export happen only when you turn them on.
+some 10 km, and can be turned off in Settings. Health Connect sharing, JSON export and the backup to a folder happen
+only when you turn them on; those files hold your routes.
 The debug log is off by default; when on, it stays on the phone until you share it.
 
 ## Build

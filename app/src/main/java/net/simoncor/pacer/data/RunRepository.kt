@@ -1,6 +1,7 @@
 package net.simoncor.pacer.data
 
 import java.io.InputStream
+import java.security.MessageDigest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -115,6 +116,17 @@ class RunRepository(private val dao: RunDao) {
 
     /** Oldest first; an export reads the runs one by one. */
     suspend fun ids(): List<Long> = dao.ids()
+
+    /** The same without the demo runs. */
+    suspend fun ownIds(): List<Long> = dao.ownIds()
+
+    /** Changes with everything about the user's own runs that is in a backup; null when there are none. */
+    val backupMark: Flow<String?> = dao.observeMarks().distinctUntilChanged().map { marks ->
+        if (marks.isEmpty()) return@map null
+        val digest = MessageDigest.getInstance("SHA-256")
+        marks.forEach { digest.update(it.toString().toByteArray()) }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     /** The ids of all runs on the phone, to skip duplicates on import. */
     suspend fun uuids(): Set<String> = dao.uuids().toSet()

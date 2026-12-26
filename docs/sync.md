@@ -1,7 +1,7 @@
 # Sync and backup format
 
-Pacer keeps everything on the phone. From Settings you can export all runs as a JSON file, or connect to a server of
-your own that keeps a copy.
+Pacer keeps everything on the phone. From Settings you can export all runs as a JSON file, have them backed up to a
+folder, or connect to a server of your own that keeps a copy.
 
 ## Run state
 
@@ -30,7 +30,24 @@ An export file is a `pacer.export/v1` bundle: `exportedAt`, `deviceId`, `appVers
 file takes them over.
 
 Settings > Import data reads an export bundle (`pacer.export/v1`) or one run document back (`sync/RunImport.kt`).
-The run id decides: a run already on the phone is skipped.
+The run id decides: a run already on the phone is skipped. The file may be compressed with gzip.
+
+## Automatic backup
+
+Settings > Automatic backup writes the same bundle, compressed, to a folder from Android's own picker
+(`sync/FolderBackup.kt`). It does not need the server or a connection, and leaves out the demo runs.
+
+- *When.* About a minute after a run was added, renamed or deleted, or got its weather. Without such a change there is
+  no new file.
+- *What stays.* `pacer-backup.json.gz`, replaced every time, or one `pacer-YYYY-MM-DD.json.gz` per day: the newest 7, the
+  newest 30 or all. Other files in the folder are never touched.
+- *Replacing.* The new file is written as a whole (`.part`) before the old one goes.
+- *A phone without runs* writes nothing. When the folder already has a backup with runs that are not on the phone, Pacer
+  asks whether to import it first.
+- *Trouble.* When the folder is gone, or a backup failed three times in a row, there is a notification.
+
+Restoring is *Import data*, in the app or on the website of the server. After installing Pacer again the folder has to be
+picked again: Android forgets that permission.
 
 ## Metrics (Prometheus / VictoriaMetrics)
 

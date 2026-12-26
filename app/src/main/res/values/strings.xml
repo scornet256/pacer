@@ -220,7 +220,41 @@
     <string name="stretch_tips_hint">Six stretches with an animation, for before or after a run.</string>
     <string name="stretch_preview">Show the stretches</string>
     <string name="settings_backup">Backup and sync</string>
-    <string name="backup_hint">An export is one JSON file with all runs and your units. Importing adds the runs that are not on this phone yet.</string>
+    <string name="backup_hint">An export is one JSON file with all runs and your units. Importing adds the runs that are not on this phone yet, from an export or a backup.</string>
+    <string name="auto_backup">Automatic backup</string>
+    <string name="auto_backup_hint">Saves all your runs to a folder of your choice after every change, also without a connection. A sync app such as Nextcloud can take them off the phone from there.</string>
+    <string name="auto_backup_folder">Folder: %1$s</string>
+    <string name="auto_backup_never">No backup yet</string>
+    <string name="auto_backup_last">Last backup on %1$s at %2$s</string>
+    <string name="auto_backup_keep">Backups to keep</string>
+    <string name="auto_backup_latest">Latest</string>
+    <string name="auto_backup_all">All</string>
+    <string name="auto_backup_latest_hint">One file, replaced every time.</string>
+    <string name="auto_backup_count_hint">One file per day with changes, at most %1$d. The oldest goes first.</string>
+    <string name="auto_backup_all_hint">One file per day with changes. Nothing is removed.</string>
+    <string name="auto_backup_now">Back up now</string>
+    <string name="auto_backup_change">Change folder</string>
+    <plurals name="auto_backup_done">
+        <item quantity="one">Backed up %1$d run</item>
+        <item quantity="other">Backed up %1$d runs</item>
+    </plurals>
+    <string name="auto_backup_none">No runs to back up yet</string>
+    <string name="auto_backup_stopped">Automatic backup stopped</string>
+    <string name="auto_backup_no_folder">Pacer cannot reach the backup folder any more. Choose a folder again.</string>
+    <string name="auto_backup_failed">The backup failed. The phone may be full. Pacer tries again later.</string>
+    <plurals name="auto_backup_fewer_title">
+        <item quantity="one">Remove %1$d older backup?</item>
+        <item quantity="other">Remove %1$d older backups?</item>
+    </plurals>
+    <string name="auto_backup_fewer_text">The new backup still has all runs that are on this phone. Runs you deleted may only be in the older ones.</string>
+    <string name="auto_backup_fewer">Remove</string>
+    <string name="auto_backup_found_title">Import the backup in this folder?</string>
+    <plurals name="auto_backup_found_text">
+        <item quantity="one">It has %1$d run that is not on this phone. Without importing it, that run is lost once this backup is replaced.</item>
+        <item quantity="other">It has %1$d runs that are not on this phone. Without importing them, those runs are lost once this backup is replaced.</item>
+    </plurals>
+    <string name="auto_backup_found_import">Import</string>
+    <string name="auto_backup_found_skip">Don\'t import</string>
     <string name="server">Pacer server</string>
     <string name="server_hint">Keeps a copy of your runs on a Pacer server, and shows them on its website. Open pacer.simoncor.net, or the address of a server of your own, on a computer and scan its QR code. There is nothing to type here: the code has the address in it.</string>
     <string name="server_scan">Scan the QR code</string>

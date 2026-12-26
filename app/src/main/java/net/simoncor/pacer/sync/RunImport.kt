@@ -1,7 +1,10 @@
 package net.simoncor.pacer.sync
 
+import java.io.EOFException
 import java.io.InputStream
 import java.time.Instant
+import java.util.zip.GZIPInputStream
+import java.util.zip.ZipException
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
@@ -28,7 +31,8 @@ object RunImport {
     /**
      * Passes the runs in a full export (`pacer.export/v1`) or a single run document (`pacer.run/v1`) to [save], leaving
      * out runs whose id is in [existingIds] and runs that do not convert; nothing is overwritten. [open] is called
-     * twice: first for the kind of file, then for the runs. Null when it is not a Pacer file.
+     * twice: first for the kind of file, then for the runs. The file may be compressed with gzip. Null when it is not a
+     * Pacer file.
      */
     fun read(open: () -> InputStream, existingIds: Set<String>, save: (RecordedRun) -> Unit): Result? {
         val seen = existingIds.toMutableSet()
@@ -44,16 +48,29 @@ object RunImport {
             }
         }
         val complete = try {
-            when (open().use { schemaOf(it) }?.substringBefore('/')) {
-                "pacer.export" -> open().use { PacerJson.decodeFromStream(ExportRuns(::add), it) }
-                "pacer.run" -> add(open().use { PacerJson.decodeFromStream(RunDocument.serializer(), it) })
+            when (unzipped(open).use { schemaOf(it) }?.substringBefore('/')) {
+                "pacer.export" -> unzipped(open).use { PacerJson.decodeFromStream(ExportRuns(::add), it) }
+                "pacer.run" -> add(unzipped(open).use { PacerJson.decodeFromStream(RunDocument.serializer(), it) })
                 else -> return null
             }
             true
         } catch (ignored: SerializationException) {
             false
+        } catch (ignored: EOFException) {
+            false
+        } catch (ignored: ZipException) {
+            false
         }
         return Result(imported, duplicates, invalid, complete)
+    }
+
+    /** Looks at the content for that: the name says little after a trip through other apps. */
+    private fun unzipped(open: () -> InputStream): InputStream {
+        val input = open().buffered()
+        input.mark(2)
+        val zipped = input.read() == 0x1f && input.read() == 0x8b
+        input.reset()
+        return if (zipped) GZIPInputStream(input) else input
     }
 
     /** The kind of file. Reads no further than that, so damage later in the file does not matter here. */

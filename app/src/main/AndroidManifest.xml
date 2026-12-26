@@ -108,6 +108,12 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Backs up the runs to the folder the user picked. -->
+        <service
+            android:name=".sync.BackupJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Has Google Play install its code scanner together with Pacer, not at the first scan. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"

@@ -146,6 +146,7 @@ fun SettingsScreen() {
 
             SettingsCard(stringResource(R.string.settings_backup)) {
                 ServerRows(backupBusy)
+                BackupRows(backupBusy)
                 Text(
                     stringResource(R.string.backup_hint),
                     style = MaterialTheme.typography.bodyMedium,

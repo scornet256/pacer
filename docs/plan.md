@@ -271,8 +271,6 @@ Notes from the build:
 
 ### Later
 
-- **Backup to a folder**: pick a folder once and get a dated export there after every run. A sync app, such as
-  Nextcloud, can take it off the phone from there.
 - **Encryption**: runs on the server that only their owner can read. Functionality comes first.
 
 ## Risks
