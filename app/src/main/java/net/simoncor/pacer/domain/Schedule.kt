@@ -19,23 +19,23 @@ data class Schedule(
     val warmupSeconds: Int = 0,
     val cooldownSeconds: Int = 0,
 ) {
-    val blocks: List<Block>
-        get() {
-            val list = mutableListOf<Block>()
-            var t = 0
-            fun add(type: BlockType, seconds: Int, number: Int) {
-                if (seconds <= 0) return
-                list += Block(type, seconds, t, number)
-                t += seconds
-            }
-            add(BlockType.WARMUP, warmupSeconds, 0)
-            for (i in 1..repeats) {
-                add(BlockType.RUN, runSeconds, i)
-                if (i < repeats) add(BlockType.WALK, walkSeconds, i)
-            }
-            add(BlockType.COOLDOWN, cooldownSeconds, 0)
-            return list
+    /** Made once: the clock asks for them twice a second. */
+    val blocks: List<Block> by lazy {
+        val list = mutableListOf<Block>()
+        var t = 0
+        fun add(type: BlockType, seconds: Int, number: Int) {
+            if (seconds <= 0) return
+            list += Block(type, seconds, t, number)
+            t += seconds
         }
+        add(BlockType.WARMUP, warmupSeconds, 0)
+        for (i in 1..repeats) {
+            add(BlockType.RUN, runSeconds, i)
+            if (i < repeats) add(BlockType.WALK, walkSeconds, i)
+        }
+        add(BlockType.COOLDOWN, cooldownSeconds, 0)
+        list
+    }
 
     val totalSeconds: Int get() = blocks.lastOrNull()?.endS ?: 0
 
