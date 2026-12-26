@@ -353,13 +353,16 @@ private fun RunListItem(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                Text(
-                    run.name ?: run.schedule ?: stringResource(R.string.schedule_free),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row {
+                    CountryFlag(run.country)
+                    Text(
+                        run.name ?: run.schedule ?: stringResource(R.string.schedule_free),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         },
         trailingContent = if (run.isDemo) {

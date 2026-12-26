@@ -11,8 +11,11 @@ import java.io.IOException
 import java.nio.file.Files
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -157,6 +160,27 @@ class RunDatabaseTest {
         assertEquals(3, asked)
         assertEquals(listOf(known, null, known), listOf(id, odd, imported).map { runs.weather(it).first() })
         assertEquals(known, RunImport.toRecordedRun(RunDocument.from(runs.detail(id)!!))?.weather)
+        db.close()
+    }
+
+    @Test
+    fun runsGetTheirCountry() = runBlocking {
+        val db = open("new.db")
+        val runs = RunRepository(db.runDao())
+        val old = runs.save(run().copy(id = "old"))
+        var opened = 0
+        val filling = launch(Dispatchers.IO) {
+            runs.fillCountries {
+                opened++
+                File("src/main/res/raw/borders.bin").inputStream()
+            }
+        }
+        withTimeout(10_000) { assertEquals("NL", runs.country(old).first { it != null }) }
+        val sea = run().run { copy(id = "sea", points = points.map { it.copy(position = LatLon(30.0, -40.0)) }) }
+        val nowhere = runs.save(sea)
+        withTimeout(10_000) { assertEquals("", runs.country(nowhere).first { it != null }) }
+        assertEquals(2, opened)
+        filling.cancelAndJoin()
         db.close()
     }
 

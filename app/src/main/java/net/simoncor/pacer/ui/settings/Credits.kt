@@ -32,6 +32,7 @@ private val credits = listOf(
     Credit("OpenStreetMap", R.string.credits_map, "https://www.openstreetmap.org/copyright"),
     Credit("OpenFreeMap", R.string.credits_tiles, "https://openfreemap.org/"),
     Credit("MapLibre", R.string.credits_maplibre, "https://maplibre.org/"),
+    Credit("Natural Earth", R.string.credits_borders, "https://www.naturalearthdata.com/"),
     Credit("Kotlin", R.string.credits_kotlin, "https://kotlinlang.org/"),
     Credit("Jetpack Compose", R.string.credits_compose, "https://developer.android.com/compose"),
 )

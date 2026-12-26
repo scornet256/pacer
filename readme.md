@@ -103,6 +103,7 @@ Pacer stands on the work of others. If you like it, have a look at them too:
 - [OpenStreetMap](https://www.openstreetmap.org/copyright): the map itself, made by its contributors (ODbL)
 - [OpenFreeMap](https://openfreemap.org): hosts the map tiles, free and without a key
 - [MapLibre](https://maplibre.org): draws the maps (BSD)
+- [Natural Earth](https://www.naturalearthdata.com): the borders of countries, for the flags (public domain)
 - [Kotlin](https://kotlinlang.org) and [Jetpack Compose](https://developer.android.com/compose): what the app is built with
 
 ## Licence

@@ -151,6 +151,7 @@
     <string name="credits_map">Map data, by its contributors (ODbL)</string>
     <string name="credits_tiles">Hosts the maps, free for everyone</string>
     <string name="credits_maplibre">Draws the maps</string>
+    <string name="credits_borders">Borders of countries, for the flags</string>
     <string name="credits_kotlin">The language Pacer is written in</string>
     <string name="credits_compose">Everything you see on the screen</string>
     <string name="settings_debug">Debug</string>

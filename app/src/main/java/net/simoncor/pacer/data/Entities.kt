@@ -38,6 +38,8 @@ data class RunEntity(
     val weather: String? = null,
     /** When the user chose [name], here or on the website; null for never. Added in database version 7. */
     val namedAt: Long? = null,
+    /** Code of the country it started in; empty for nowhere, null until looked up. Added in database version 8. */
+    val country: String? = null,
 ) {
     val totalDistanceM: Double get() = runDistanceM + walkDistanceM
     val durationMs: Long get() = endTime - startTime

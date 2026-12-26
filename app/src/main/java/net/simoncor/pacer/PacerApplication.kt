@@ -44,6 +44,7 @@ class PacerApplication : Application() {
             shareRuns()
             syncRuns()
         }
+        appScope.launch { runs.fillCountries { resources.openRawResource(R.raw.borders) } }
         // A crash during a run with the debug log on lands in that log first.
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->

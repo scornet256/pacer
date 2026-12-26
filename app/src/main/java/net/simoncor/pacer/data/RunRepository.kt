@@ -1,10 +1,14 @@
 package net.simoncor.pacer.data
 
+import java.io.InputStream
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import net.simoncor.pacer.domain.Countries
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RecordedRun
 import net.simoncor.pacer.domain.Segment
@@ -129,6 +133,18 @@ class RunRepository(private val dao: RunDao) {
     /** Null until it is known. */
     fun weather(id: Long): Flow<Weather?> = dao.observeWeather(id).distinctUntilChanged().map(::weatherOf)
 
+    fun country(id: Long): Flow<String?> = dao.observeCountry(id).distinctUntilChanged()
+
+    /** Looks up the country of runs that have none yet, and of every run that is added from now on. Does not return. */
+    suspend fun fillCountries(open: () -> InputStream) =
+        dao.observeWithoutCountry().distinctUntilChanged().collectLatest { places ->
+            if (places.isEmpty()) return@collectLatest
+            // An import adds many, one after the other.
+            delay(SETTLE_MS)
+            val countries = Countries(open())
+            dao.setCountries(places.associate { it.id to countries.at(LatLon(it.lat, it.lon)).orEmpty() })
+        }
+
     /** Runs the server does not have yet. */
     suspend fun pendingSync(): List<RunEntity> = dao.pendingSync()
 
@@ -172,6 +188,8 @@ class RunRepository(private val dao: RunDao) {
     companion object {
         /** The server cuts off longer ones as well. */
         const val MAX_NAME = 100
+
+        private const val SETTLE_MS = 200L
 
         private val spaces = Regex("""[\s\p{Cntrl}]+""")
 

@@ -12,6 +12,9 @@ data class RunSyncState(val uuid: String, val syncState: String, val namedAt: Lo
 /** When and where to look up the weather for. */
 data class RunMoment(val id: Long, val startTime: Long, val endTime: Long, val lat: Double, val lon: Double)
 
+/** Where a run started. */
+data class RunPlace(val id: Long, val lat: Double, val lon: Double)
+
 @Dao
 interface RunDao {
     @Query("SELECT * FROM runs ORDER BY startTime DESC")
@@ -68,6 +71,23 @@ interface RunDao {
 
     @Query("SELECT weather FROM runs WHERE id = :id")
     fun observeWeather(id: Long): Flow<String?>
+
+    /** Runs without a route are left out. */
+    @Query(
+        "SELECT runs.id, lat, lon FROM runs JOIN track_points ON track_points.id = " +
+            "(SELECT MIN(id) FROM track_points WHERE runId = runs.id) WHERE country IS NULL",
+    )
+    fun observeWithoutCountry(): Flow<List<RunPlace>>
+
+    @Query("UPDATE runs SET country = :country WHERE id = :id")
+    suspend fun setCountry(id: Long, country: String)
+
+    /** All at once, so whoever watches the runs hears of it once. */
+    @Transaction
+    suspend fun setCountries(countries: Map<Long, String>) = countries.forEach { (id, code) -> setCountry(id, code) }
+
+    @Query("SELECT country FROM runs WHERE id = :id")
+    fun observeCountry(id: Long): Flow<String?>
 
     @Query("SELECT name FROM runs WHERE id = :id")
     fun observeName(id: Long): Flow<String?>

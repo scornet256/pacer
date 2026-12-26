@@ -117,6 +117,7 @@ private fun DetailBody(
     val run = detail.run
     val locale = currentLocale()
     val name = runName(run)
+    val country = runCountry(run)
 
     Column(
         modifier = Modifier
@@ -126,11 +127,14 @@ private fun DetailBody(
     ) {
         Column {
             RunTitle(run, name)
-            Text(
-                format.fullDate(run.startTime).replaceFirstChar { it.titlecase(locale) },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row {
+                CountryFlag(country)
+                Text(
+                    format.fullDate(run.startTime).replaceFirstChar { it.titlecase(locale) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
                 listOfNotNull(
                     "${format.timeOfDay(run.startTime)} – ${format.timeOfDay(run.endTime)}",
