@@ -20,9 +20,9 @@ import net.simoncor.pacer.sync.RunDocument
  * step.
  */
 class RunParts(val open: JsonObject, val place: JsonObject, val route: JsonObject) {
-    /** The document as it was. */
+    /** The document as it was. Throws an [IllegalArgumentException] when the parts do not make one. */
     fun join(): RunDocument {
-        val columns = open.getValue("track").jsonObject - "distanceM"
+        val columns = requireNotNull(open["track"]) { "no track" }.jsonObject - "distanceM"
         val fields = open + place.filterKeys { it in PLACE } +
             ("schema" to JsonPrimitive(RunDocument.SCHEMA)) +
             ("track" to JsonObject(columns + route))

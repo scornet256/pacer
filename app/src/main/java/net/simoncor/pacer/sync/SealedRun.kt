@@ -15,9 +15,19 @@ import net.simoncor.pacer.seal.RunParts
  */
 @Serializable
 data class SealedRun(val schema: String = SCHEMA, val open: JsonObject, val place: String, val route: String) {
-    /** Throws an [IOException] when it was sealed with another key, or damaged. */
-    fun open(key: ProfileKey, id: String): RunDocument =
-        RunParts(open, opened(key, PLACE, id, place), opened(key, ROUTE, id, route)).join()
+    /**
+     * Throws an [IOException] when it was sealed with another key, or damaged. Anyone on the server can change the open
+     * part, so that is not trusted.
+     */
+    fun open(key: ProfileKey, id: String): RunDocument {
+        val parts = RunParts(open, opened(key, PLACE, id, place), opened(key, ROUTE, id, route))
+        val run = try {
+            parts.join()
+        } catch (e: IllegalArgumentException) {
+            throw IOException("run $id is damaged", e)
+        }
+        return if (run.id == id) run else throw IOException("run $id says it is ${run.id}")
+    }
 
     companion object {
         private const val SCHEMA = "pacer.sealed/v1"
@@ -33,14 +43,10 @@ data class SealedRun(val schema: String = SCHEMA, val open: JsonObject, val plac
         }
 
         /** What the box for lists says about run [id]. */
-        fun place(key: ProfileKey, id: String, box: String): Place =
-            PacerJson.decodeFromString(text(key, PLACE, id, box))
+        fun place(key: ProfileKey, id: String, box: String): Place = opened(key, PLACE, id, box)
 
-        private fun opened(key: ProfileKey, kind: String, id: String, box: String): JsonObject =
-            PacerJson.decodeFromString(text(key, kind, id, box))
-
-        private fun text(key: ProfileKey, kind: String, id: String, box: String): String = try {
-            key.open(kind, id, Base64.getDecoder().decode(box))
+        private inline fun <reified T> opened(key: ProfileKey, kind: String, id: String, box: String): T = try {
+            PacerJson.decodeFromString(key.open(kind, id, Base64.getDecoder().decode(box)))
         } catch (e: GeneralSecurityException) {
             throw IOException("run $id does not open", e)
         } catch (e: IllegalArgumentException) {

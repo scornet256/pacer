@@ -90,6 +90,8 @@ object ServerSync {
                 // Sealed by another phone or deleted since the list was made, or something about this run.
                 if (e.status != HttpURLConnection.HTTP_NOT_FOUND && e.status != HTTP_UNPROCESSABLE) throw e
                 Log.w(TAG, "Run $id is not sealed", e)
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Run $id cannot be sealed", e)
             }
         }
         app.server.setAllSealed()
@@ -120,7 +122,11 @@ object ServerSync {
             } catch (e: ServerException) {
                 throw e
             } catch (e: IOException) {
-                Log.w(TAG, "Run $id was sealed with another key", e)
+                Log.w(TAG, "Run $id does not open", e)
+                continue
+            } catch (e: OutOfMemoryError) {
+                // Only this run was too large, and it is let go of here.
+                Log.w(TAG, "Run $id does not fit in memory", e)
                 continue
             }
             if (run == null) {
