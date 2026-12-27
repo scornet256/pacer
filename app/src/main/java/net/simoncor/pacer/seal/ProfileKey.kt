@@ -2,6 +2,7 @@ package net.simoncor.pacer.seal
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -33,10 +34,7 @@ class ProfileKey private constructor(private val secret: ByteArray) {
     /** Compresses and seals [text]. It only opens again as the same [kind] of the same [run]. */
     fun seal(kind: String, run: String, text: String): ByteArray {
         val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
-        val packed = ByteArrayOutputStream().also { out ->
-            GZIPOutputStream(out).use { it.write(text.toByteArray()) }
-        }.toByteArray()
-        return byteArrayOf(VERSION) + nonce + cipher(Cipher.ENCRYPT_MODE, nonce, kind, run).doFinal(packed)
+        return byteArrayOf(VERSION) + nonce + cipher(Cipher.ENCRYPT_MODE, nonce, kind, run).doFinal(pack(text))
     }
 
     /** Throws [GeneralSecurityException] for a box of another key, run or kind, or one that was changed. */
@@ -48,7 +46,22 @@ class ProfileKey private constructor(private val secret: ByteArray) {
             1 + NONCE_BYTES,
             box.size - 1 - NONCE_BYTES,
         )
-        return GZIPInputStream(ByteArrayInputStream(packed)).use { it.readBytes().decodeToString() }
+        return unpack(packed)
+    }
+
+    /** Its length in 4 bytes, the compressed text, and zeros. */
+    private fun pack(text: String): ByteArray {
+        val small = ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { it.write(text.toByteArray()) }
+        }.toByteArray()
+        val size = (4 + small.size + STEP - 1) / STEP * STEP
+        return ByteBuffer.allocate(size).putInt(small.size).put(small).array()
+    }
+
+    private fun unpack(packed: ByteArray): String {
+        val length = ByteBuffer.wrap(packed).getInt()
+        if (length !in 0..packed.size - 4) throw GeneralSecurityException("cut off")
+        return GZIPInputStream(ByteArrayInputStream(packed, 4, length)).use { it.readBytes().decodeToString() }
     }
 
     private fun cipher(mode: Int, nonce: ByteArray, kind: String, run: String) =
@@ -68,6 +81,9 @@ class ProfileKey private constructor(private val secret: ByteArray) {
         private const val HASH_BYTES = 32
         private const val NONCE_BYTES = 12
         private const val TAG_BITS = 128
+
+        /** Sizes are rounded up to this, so they tell little about what is inside. */
+        private const val STEP = 1024
         private const val CODE_LENGTH = 28
         private const val GROUP = 4
 
