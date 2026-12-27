@@ -4,13 +4,16 @@ A native Android running app for interval training. It times your run and walk b
 route with GPS, detects breaks by itself, and shows every run on an OpenStreetMap map with pace graphs.
 Your data stays on your phone.
 
-| Run | Live run | History |
+| Run | Live run | Runs |
 | --- | --- | --- |
-| ![Run tab with the plan ring and Start](docs/screenshots/run.png) | ![Live run: the plan ring with the block countdown](docs/screenshots/live.png) | ![Run history](docs/screenshots/history.png) |
+| ![Run tab with the plan ring and Start](docs/screenshots/run.png) | ![Live run: the plan ring with the block countdown](docs/screenshots/live.png) | ![List of runs](docs/screenshots/history.png) |
 
 | Run details | Graphs | Stretching | Settings |
 | --- | --- | --- | --- |
 | ![Run with its route on the map](docs/screenshots/detail.png) | ![Pace, cadence and elevation graphs](docs/screenshots/graphs.png) | ![The stretches in Settings](docs/screenshots/stretch.png) | ![Settings](docs/screenshots/settings.png) |
+
+Development happens at [git.simoncor.net/simon/pacer](https://git.simoncor.net/simon/pacer). The
+[repository on GitHub](https://github.com/scornet256/pacer) is a mirror of it, with the same releases.
 
 ## Features
 
@@ -29,8 +32,8 @@ What comes next is in [docs/plan.md](docs/plan.md).
 
 ## Install
 
-Download `pacer-X.Y.Z.apk` from the [latest release](https://git.simoncor.net/simon/pacer/releases/latest) on the
-phone and open it, or from a laptop:
+Download `pacer-X.Y.Z.apk` from the [latest release](https://git.simoncor.net/simon/pacer/releases/latest), here or on
+[GitHub](https://github.com/scornet256/pacer/releases/latest), on the phone and open it, or from a laptop:
 
 ```sh
 adb install -r pacer-X.Y.Z.apk
