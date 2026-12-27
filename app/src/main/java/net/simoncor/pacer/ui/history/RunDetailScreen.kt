@@ -53,6 +53,7 @@ import net.simoncor.pacer.ui.common.Tile
 import net.simoncor.pacer.ui.common.TileFocus
 import net.simoncor.pacer.ui.common.TileGap
 import net.simoncor.pacer.ui.common.TileIconButton
+import net.simoncor.pacer.ui.common.TitledTile
 import net.simoncor.pacer.ui.common.currentLocale
 import net.simoncor.pacer.ui.common.tileFrame
 
@@ -169,7 +170,7 @@ private fun DetailBody(
     Charts(detail, format, mark, cursor, onCursor)
 
     if (detail.segments.size > 1) {
-        Tile("pacer intervals", stringResource(R.string.section_intervals)) {
+        TitledTile(stringResource(R.string.section_intervals)) {
             detail.segments.forEach { segment ->
                 val label = stringResource(
                     when (segment.type) {
@@ -207,7 +208,7 @@ private fun DetailBody(
     val unitM = detail.unitM
     val splits = detail.splits
     if (splits.isNotEmpty()) {
-        Tile("pacer splits", stringResource(R.string.section_splits)) {
+        TitledTile(stringResource(R.string.section_splits)) {
             val fastest = splits.minOf { it.durationMs * unitM / it.distanceM }
             splits.forEach { SplitRow(it, format, unitM, fastest) }
         }
@@ -226,7 +227,7 @@ private fun Charts(
     val breaks = detail.breaks
     val altitudeRange = detail.altitudeRangeM
 
-    Tile("pacer plot --all", stringResource(R.string.section_graphs)) {
+    TitledTile(stringResource(R.string.section_graphs)) {
         // The map is out of sight by the time the graphs are in view, so the route is here again.
         if (detail.outline != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {

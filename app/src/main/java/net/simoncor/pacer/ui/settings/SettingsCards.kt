@@ -23,8 +23,8 @@ import net.simoncor.pacer.settings.SettingsRepository
 import net.simoncor.pacer.settings.ThemeMode
 import net.simoncor.pacer.settings.phoneDateOrder
 import net.simoncor.pacer.ui.common.Choice
-import net.simoncor.pacer.ui.common.Tile
 import net.simoncor.pacer.ui.common.TileButton
+import net.simoncor.pacer.ui.common.TitledTile
 
 /** Runs a change to the settings. */
 internal typealias Save = (suspend SettingsRepository.() -> Unit) -> Unit
@@ -32,7 +32,7 @@ internal typealias Save = (suspend SettingsRepository.() -> Unit) -> Unit
 /** Theme. */
 @Composable
 internal fun AppearanceCard(settings: Settings, save: Save) {
-    Tile("darkman toggle", stringResource(R.string.settings_appearance)) {
+    TitledTile(stringResource(R.string.settings_appearance)) {
         Choice(
             options = ThemeMode.entries,
             selected = settings.theme,
@@ -53,7 +53,7 @@ internal fun AppearanceCard(settings: Settings, save: Save) {
 /** Units, pace or speed, and the clock. */
 @Composable
 internal fun UnitsCard(settings: Settings, save: Save) {
-    Tile("localectl set-locale", stringResource(R.string.settings_units)) {
+    TitledTile(stringResource(R.string.settings_units)) {
         Text(
             stringResource(R.string.settings_distance),
             style = MaterialTheme.typography.labelLarge,
@@ -135,7 +135,7 @@ internal fun UnitsCard(settings: Settings, save: Save) {
 /** Breaks, stretches and alarms. */
 @Composable
 internal fun RunningCard(settings: Settings, save: Save, onShowStretches: () -> Unit) {
-    Tile("systemctl edit run", stringResource(R.string.settings_running)) {
+    TitledTile(stringResource(R.string.settings_running)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.auto_breaks), style = MaterialTheme.typography.bodyLarge)

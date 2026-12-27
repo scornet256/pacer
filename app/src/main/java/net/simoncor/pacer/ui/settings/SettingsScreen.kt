@@ -54,10 +54,10 @@ import net.simoncor.pacer.stretch.StretchPager
 import net.simoncor.pacer.sync.Backup
 import net.simoncor.pacer.tracking.DebugTrace
 import net.simoncor.pacer.ui.FloatingBarClearance
-import net.simoncor.pacer.ui.common.Tile
 import net.simoncor.pacer.ui.common.TileButton
 import net.simoncor.pacer.ui.common.TileFocus
 import net.simoncor.pacer.ui.common.TileGap
+import net.simoncor.pacer.ui.common.TitledTile
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -139,15 +139,15 @@ fun SettingsScreen() {
 
                 RunningCard(settings, save, onShowStretches = { showStretches = true })
 
-                Tile("sudo -l", stringResource(R.string.settings_permissions)) {
+                TitledTile(stringResource(R.string.settings_permissions)) {
                     PermissionRows(refreshes)
                 }
 
-                Tile("sensors", stringResource(R.string.sensors_title)) {
+                TitledTile(stringResource(R.string.sensors_title)) {
                     SensorRows(sensors)
                 }
 
-                Tile("tar czf backup.tgz data.json", stringResource(R.string.settings_backup)) {
+                TitledTile(stringResource(R.string.settings_backup)) {
                     ServerRows(backupBusy)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     BackupRows(backupBusy)
@@ -174,7 +174,7 @@ fun SettingsScreen() {
                     }
                 }
 
-                Tile("git push health", stringResource(R.string.settings_health)) {
+                TitledTile(stringResource(R.string.settings_health)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.health_connect), style = MaterialTheme.typography.bodyLarge)
@@ -212,7 +212,7 @@ fun SettingsScreen() {
                     }
                 }
 
-                Tile("journalctl -u pacer", stringResource(R.string.settings_debug)) {
+                TitledTile(stringResource(R.string.settings_debug)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.debug_log), style = MaterialTheme.typography.bodyLarge)
@@ -244,7 +244,7 @@ fun SettingsScreen() {
                     )
                 }
 
-                Tile("head /dev/urandom", stringResource(R.string.settings_demo)) {
+                TitledTile(stringResource(R.string.settings_demo)) {
                     Text(
                         if (demoCount > 0) {
                             pluralStringResource(R.plurals.demo_present, demoCount, demoCount)
@@ -262,7 +262,7 @@ fun SettingsScreen() {
                     )
                 }
 
-                Tile("pacer --version", stringResource(R.string.settings_about)) {
+                TitledTile(stringResource(R.string.settings_about)) {
                     AppVersion(latest, checked)
                     Credits()
                 }

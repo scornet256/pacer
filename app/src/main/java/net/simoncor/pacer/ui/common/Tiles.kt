@@ -73,18 +73,17 @@ val TilePadding = 16.dp
 private val Border = 2.dp
 private val Radius = 8.dp
 
-/** A window of the desktop: a [command] as decoration, a [title] with a line below it, and the content. */
+/** A tile with a [title], a line below it, and the content. */
 @Composable
-fun Tile(command: String, title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun TitledTile(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Tile(title, modifier) {
-        Prompt(command)
         Text(title, style = MaterialTheme.typography.headlineSmall)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         content()
     }
 }
 
-/** [name] is what tells it from the other tiles of the screen; the one that has the focus is lit. */
+/** A window of the desktop. [name] is what tells it from the other tiles of the screen; the one that has the focus is lit. */
 @Composable
 fun Tile(name: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -157,7 +156,7 @@ fun Modifier.tilePart(first: Boolean = false, last: Boolean = false): Modifier {
     }
 }
 
-/** Decoration; screen readers skip it, as the title says the same. */
+/** Decoration for the top of a screen, never for each tile; screen readers skip it. */
 @Composable
 fun Prompt(command: String, modifier: Modifier = Modifier, path: String = "~") {
     val colors = MaterialTheme.colorScheme
