@@ -27,6 +27,10 @@ class ServerJob : JobService() {
                 // Trying again does not help; Settings asks the user to pair again.
                 Log.w(TAG, "Sync stopped", e)
                 false
+            } catch (e: ServerSync.NoKey) {
+                // Settings asks for the recovery code.
+                Log.w(TAG, "Sync stopped", e)
+                false
             } catch (e: IOException) {
                 Log.w(TAG, "Sync failed, trying again later", e)
                 true

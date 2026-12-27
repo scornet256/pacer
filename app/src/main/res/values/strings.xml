@@ -309,6 +309,8 @@
     <string name="server_code">6 digits</string>
     <string name="server_wrong_code">Those are not the right digits</string>
     <string name="server_logged_in">The browser is logged in</string>
+    <string name="server_sync_no_key">This phone needs your recovery code first: it is in the settings</string>
+    <string name="server_too_old">The server needs a newer version of pacer-server, that encrypts routes</string>
     <string name="server_not_a_code">That is not the QR code of a Pacer server</string>
     <string name="server_another">That is another server. Disconnect from this one first.</string>
     <string name="server_already">This phone is already in this profile</string>

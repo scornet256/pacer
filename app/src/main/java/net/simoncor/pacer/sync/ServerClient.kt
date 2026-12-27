@@ -71,13 +71,20 @@ data class Scan(
     val isLogin: Boolean get() = kind == "login"
 }
 
-/** A run in the list of the server. [name] and [namedAt] are only there when the user chose a name, or took it away. */
-@Serializable
+/** A run on the server. [name] and [namedAt] are only there when the user chose a name, or took it away. */
 data class ServerRun(val id: String, val name: String? = null, val namedAt: String? = null) {
     /** 0 without a name, as for a time that does not parse. */
     val namedMs: Long
         get() = namedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0
 }
+
+/** A run in the list of the server; [place] has the name, sealed, and is only there with [namedAt]. */
+@Serializable
+data class ListedRun(val id: String, val namedAt: String? = null, val place: String? = null)
+
+/** A run from before routes were sealed, and the code of the [country] it was in. */
+@Serializable
+data class ReadableRun(val run: RunDocument, val country: String = "")
 
 /** [key] is only there after pairing, [box] when the browser gave the key of the profile. */
 @Serializable
@@ -117,12 +124,22 @@ class ServerClient(private val base: String, private val key: String? = null) {
     }
 
     /** The runs on the server. */
-    fun runs(): List<ServerRun> = decode<RunList>(send("GET", "/runs")).runs
+    fun runs(): List<ListedRun> = decode<RunList>(send("GET", "/runs")).runs
 
-    fun run(id: String): RunDocument = decode(send("GET", "/runs/$id"))
+    fun run(id: String): SealedRun = decode(send("GET", "/runs/$id"))
 
-    fun save(run: RunDocument) {
-        val connection = open("PUT", "/runs/${run.id}")
+    fun save(id: String, run: SealedRun) = put("/runs/$id", run)
+
+    /** The ids of runs that the server can still read. */
+    fun readable(): List<String> = decode<Ids>(send("GET", "/readable")).ids
+
+    fun readable(id: String): ReadableRun = decode(send("GET", "/readable/$id"))
+
+    /** Puts the sealed [run] in the place of the readable one. */
+    fun seal(id: String, run: SealedRun) = put("/readable/$id", run)
+
+    private fun put(path: String, run: SealedRun) {
+        val connection = open("PUT", path)
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", JSON)
         connection.setRequestProperty("Content-Encoding", "gzip")
@@ -177,7 +194,10 @@ class ServerClient(private val base: String, private val key: String? = null) {
     private data class ScanRequest(val token: String, val publicKey: String, val needsKey: Boolean)
 
     @Serializable
-    private data class RunList(val runs: List<ServerRun> = emptyList())
+    private data class RunList(val runs: List<ListedRun> = emptyList())
+
+    @Serializable
+    private data class Ids(val ids: List<String> = emptyList())
 
     @Serializable
     private data class Problem(val error: String = "")

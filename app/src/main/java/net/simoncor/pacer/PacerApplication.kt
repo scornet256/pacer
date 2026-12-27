@@ -71,13 +71,17 @@ class PacerApplication : Application() {
 
     /** Looks up the weather of runs that have none yet, unless that is turned off. */
     fun addWeather() {
-        appScope.launch(Dispatchers.IO) { if (settings.settings.first().weather) weather.fill() }
+        appScope.launch(Dispatchers.IO) {
+            if (!settings.settings.first().weather) return@launch
+            weather.fill()
+            syncRuns() // the server does not look it up
+        }
     }
 
-    /** Plans a sync when there is a server and something to send. */
+    /** Plans a sync when there is a server and something to send, or something there that is not sealed yet. */
     suspend fun syncRuns() {
         val paired = server.current() ?: return
-        if (!paired.refused && runs.pendingSync().isNotEmpty()) ServerJob.schedule(this)
+        if (!paired.refused && (!paired.allSealed || runs.pendingSync().isNotEmpty())) ServerJob.schedule(this)
     }
 
     /** Saves the run in [journal]; the journal stays for the next start when that fails. */

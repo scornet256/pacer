@@ -21,6 +21,8 @@ data class Server(
     val code: String? = null,
     /** This phone made that code, and the user did not see it yet. */
     val codeIsNew: Boolean = false,
+    /** The server has no runs left from before routes were sealed. */
+    val allSealed: Boolean = false,
 )
 
 private val Context.serverStore by preferencesDataStore(name = "server")
@@ -34,6 +36,7 @@ class ServerStore(private val context: Context) {
     private val refused = booleanPreferencesKey("refused")
     private val code = stringPreferencesKey("code")
     private val codeIsNew = booleanPreferencesKey("code_is_new")
+    private val allSealed = booleanPreferencesKey("all_sealed")
     private val formerCode = stringPreferencesKey("former_code")
     private val formerBase = stringPreferencesKey("former_base")
     private val formerKey = stringPreferencesKey("former_key")
@@ -48,6 +51,7 @@ class ServerStore(private val context: Context) {
             refused = p[refused] ?: false,
             code = p[code],
             codeIsNew = p[codeIsNew] ?: false,
+            allSealed = p[allSealed] ?: false,
         )
     }
 
@@ -77,6 +81,8 @@ class ServerStore(private val context: Context) {
         it[code] = value
         it[codeIsNew] = isNew
     }
+
+    suspend fun setAllSealed() = context.serverStore.edit { it[allSealed] = true }
 
     suspend fun setCodeSeen() = context.serverStore.edit { it.remove(codeIsNew) }
 

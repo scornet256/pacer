@@ -142,7 +142,8 @@ class RunRepository(private val dao: RunDao) {
 
     suspend fun withoutWeather(): List<RunMoment> = dao.withoutWeather()
 
-    suspend fun setWeather(id: Long, weather: Weather) = dao.setWeather(id, PacerJson.encodeToString(weather))
+    suspend fun setWeather(id: Long, weather: Weather) =
+        dao.setWeather(id, PacerJson.encodeToString(weather), System.currentTimeMillis())
 
     /** Null until it is known. */
     fun weather(id: Long): Flow<Weather?> = dao.observeWeather(id).distinctUntilChanged().map(::weatherOf)
@@ -162,7 +163,8 @@ class RunRepository(private val dao: RunDao) {
     /** Runs the server does not have yet. */
     suspend fun pendingSync(): List<RunEntity> = dao.pendingSync()
 
-    suspend fun markSynced(uuid: String) = setSyncState(uuid, SyncState.SYNCED)
+    /** The server has [run] as it is here, unless it changed in the meantime. */
+    suspend fun markSynced(run: RunEntity) = dao.markSynced(run.uuid, run.updatedAt)
 
     /** This run is not to be sent (again). */
     suspend fun markLocal(uuid: String) = setSyncState(uuid, SyncState.LOCAL)
@@ -191,6 +193,7 @@ class RunRepository(private val dao: RunDao) {
             val wanted = if (run != null && here <= server) SyncState.SYNCED else SyncState.PENDING
             when {
                 run == null && state != SyncState.SYNCED.name -> Unit
+                run != null && state == SyncState.CHANGED.name -> Unit
                 state != wanted.name -> setSyncState(uuid, wanted)
             }
         }

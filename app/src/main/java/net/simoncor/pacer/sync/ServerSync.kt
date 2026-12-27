@@ -12,6 +12,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.simoncor.pacer.PacerApplication
+import net.simoncor.pacer.R
+import net.simoncor.pacer.domain.Countries
 import net.simoncor.pacer.seal.LinkLock
 import net.simoncor.pacer.seal.ProfileKey
 import net.simoncor.pacer.settings.Server
@@ -28,17 +30,25 @@ object ServerSync {
     /** This phone is not paired, or the server does not know it any more. */
     class NotPaired : IOException("not paired with a server")
 
+    /** The server is from before routes were sealed, and nothing readable goes there any more. */
+    class OldServer : IOException("the server is too old")
+
     /** Sends what the server does not have yet and returns how many runs that were. */
     suspend fun sync(app: PacerApplication): Int = withServer(app) { client ->
-        agreeOnKey(app, client)
-        app.runs.compareWith(client.runs())
+        val key = agreeOnKey(app, client)
+        sealReadable(app, client, key)
+        app.runs.compareWith(client.runs().map { named(it, key) })
+        // Only opened when it is needed: the borders take some memory.
+        val countries by lazy { app.resources.openRawResource(R.raw.borders).use(::Countries) }
         var sent = 0
         for (run in app.runs.pendingSync()) {
             // Deleted since the list was made.
             val detail = app.runs.detail(run.id) ?: continue
             try {
-                client.save(RunDocument.from(detail))
-                app.runs.markSynced(run.uuid)
+                val country = detail.run.country
+                    ?: detail.points.firstOrNull()?.let { countries.at(it.position) }
+                client.save(run.uuid, SealedRun.of(RunDocument.from(detail), country, key))
+                app.runs.markSynced(detail.run)
                 sent++
             } catch (e: ServerException) {
                 when (e.status) {
@@ -56,16 +66,41 @@ object ServerSync {
         sent
     }
 
-    /** Gives a profile without a key one, and notices when this phone has the wrong one. */
-    private suspend fun agreeOnKey(app: PacerApplication, client: ServerClient) {
-        val there = client.status().keyId ?: return
+    /** The key of the profile. One without a key gets it here; [NoKey] when this phone has none or the wrong one. */
+    private suspend fun agreeOnKey(app: PacerApplication, client: ServerClient): ProfileKey {
+        val there = client.status().keyId ?: throw OldServer()
         val here = app.server.current()?.code?.let(ProfileKey::of)
         if (there.isEmpty()) {
             val key = here ?: ProfileKey.new().also { app.server.setCode(it.code, isNew = true) }
             client.saveProof(key.proof)
-        } else if (here != null && here.id != there) {
-            app.server.forgetCode()
+            return key
         }
+        if (here?.id == there) return here
+        if (here != null) app.server.forgetCode()
+        throw NoKey()
+    }
+
+    /** Brings back sealed what the server can still read: runs from before v0.36.0, also those in its trash. */
+    private suspend fun sealReadable(app: PacerApplication, client: ServerClient, key: ProfileKey) {
+        for (id in client.readable()) {
+            try {
+                val (run, country) = client.readable(id)
+                client.seal(id, SealedRun.of(run, country, key))
+            } catch (e: ServerException) {
+                // Sealed by another phone or deleted since the list was made, or something about this run.
+                if (e.status != HttpURLConnection.HTTP_NOT_FOUND && e.status != HTTP_UNPROCESSABLE) throw e
+                Log.w(TAG, "Run $id is not sealed", e)
+            }
+        }
+        app.server.setAllSealed()
+    }
+
+    /** With the name that is in the box; one that does not open counts as a run without a name. */
+    private fun named(run: ListedRun, key: ProfileKey): ServerRun = try {
+        ServerRun(run.id, run.place?.let { SealedRun.place(key, run.id, it).name }, run.namedAt)
+    } catch (e: IOException) {
+        Log.w(TAG, "No name for run ${run.id}", e)
+        ServerRun(run.id)
     }
 
     private fun ServerClient.ids(): Set<String> = runs().map { it.id }.toSet()
@@ -76,9 +111,18 @@ object ServerSync {
 
     /** Gets the runs that are not on this phone, and returns how many. */
     suspend fun restore(app: PacerApplication): Int = withServer(app) { client ->
+        val key = agreeOnKey(app, client)
+        sealReadable(app, client, key)
         var restored = 0
         for (id in client.ids() - app.runs.uuids()) {
-            val run = RunImport.toRecordedRun(client.run(id))
+            val run = try {
+                RunImport.toRecordedRun(client.run(id).open(key, id))
+            } catch (e: ServerException) {
+                throw e
+            } catch (e: IOException) {
+                Log.w(TAG, "Run $id was sealed with another key", e)
+                continue
+            }
             if (run == null) {
                 Log.w(TAG, "Run $id from the server does not convert")
                 continue

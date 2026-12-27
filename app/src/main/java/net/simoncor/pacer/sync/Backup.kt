@@ -98,6 +98,10 @@ object Backup {
         work()
     } catch (e: ServerSync.NotPaired) {
         failed(app, e, R.string.server_refused)
+    } catch (e: ServerSync.NoKey) {
+        failed(app, e, R.string.server_sync_no_key)
+    } catch (e: ServerSync.OldServer) {
+        failed(app, e, R.string.server_too_old)
     } catch (e: IOException) {
         failed(app, e, message)
     } catch (e: SQLException) {

@@ -6,7 +6,14 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-enum class SyncState { LOCAL, PENDING, SYNCED }
+enum class SyncState {
+    LOCAL,
+    PENDING,
+
+    /** The server has it, but something was added on this phone, such as the weather. */
+    CHANGED,
+    SYNCED,
+}
 
 @Entity(tableName = "runs", indices = [Index("uuid", unique = true)])
 data class RunEntity(

@@ -86,7 +86,7 @@ class RunDatabaseTest {
         runs.save(run().copy(id = "demo", isDemo = true))
         runs.save(run().copy(id = "restored"), synced = true)
         assertEquals(3, runs.waitingCount.first())
-        runs.markSynced("a")
+        runs.markSynced(runs.pendingSync().first { it.uuid == "a" })
         runs.markLocal("deleted")
         assertEquals(listOf("b"), runs.pendingSync().map { it.uuid })
         // The server has b after all, and lost a.
@@ -94,6 +94,27 @@ class RunDatabaseTest {
         assertEquals(listOf("a"), runs.pendingSync().map { it.uuid })
         runs.resetSync()
         assertEquals(setOf("a", "b", "deleted", "restored"), runs.pendingSync().map { it.uuid }.toSet())
+        db.close()
+    }
+
+    @Test
+    fun theServerHearsAboutTheWeather() = runBlocking {
+        val db = open("new.db")
+        val runs = RunRepository(db.runDao())
+        val sunny = Weather(code = 0, tempC = 20.0, windKmh = 5.0, windFrom = 90, day = true)
+        val synced = runs.save(run().copy(id = "a"), synced = true)
+        val demo = runs.save(run().copy(id = "demo", isDemo = true))
+        listOf(synced, demo).forEach { runs.setWeather(it, sunny) }
+        // That the server has the run does not mean that it has the weather.
+        runs.compareWith(listOf(ServerRun("a")))
+        val sent = runs.pendingSync().single()
+        assertEquals("a", sent.uuid)
+        // Something else changes while it is on its way.
+        runs.setWeather(synced, sunny.copy(tempC = 21.0))
+        runs.markSynced(sent)
+        assertEquals(1, runs.waitingCount.first())
+        runs.markSynced(runs.pendingSync().single())
+        assertEquals(0, runs.waitingCount.first())
         db.close()
     }
 
@@ -229,7 +250,7 @@ class RunDatabaseTest {
         assertEquals(null, runs.backupMark.first())
         val id = runs.save(run().copy(id = "a"))
         val before = runs.backupMark.first()
-        runs.markSynced("a")
+        runs.markSynced(runs.pendingSync().single())
         assertEquals(before, runs.backupMark.first())
         runs.rename(id, "Dunes")
         assertEquals(false, before == runs.backupMark.first())

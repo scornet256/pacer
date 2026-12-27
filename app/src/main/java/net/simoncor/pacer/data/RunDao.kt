@@ -52,8 +52,12 @@ interface RunDao {
     @Query("SELECT uuid FROM runs")
     suspend fun uuids(): List<String>
 
-    @Query("SELECT * FROM runs WHERE syncState = 'PENDING' ORDER BY startTime")
+    @Query("SELECT * FROM runs WHERE syncState IN ('PENDING', 'CHANGED') ORDER BY startTime")
     suspend fun pendingSync(): List<RunEntity>
+
+    /** Unless it changed again since [asOf]. */
+    @Query("UPDATE runs SET syncState = 'SYNCED' WHERE uuid = :uuid AND updatedAt = :asOf")
+    suspend fun markSynced(uuid: String, asOf: Long)
 
     @Query("UPDATE runs SET syncState = :state, updatedAt = :now WHERE uuid = :uuid")
     suspend fun setSyncState(uuid: String, state: String, now: Long)
@@ -61,10 +65,10 @@ interface RunDao {
     @Query("SELECT uuid, syncState, namedAt FROM runs WHERE isDemo = 0")
     suspend fun syncStates(): List<RunSyncState>
 
-    @Query("UPDATE runs SET syncState = 'PENDING' WHERE isDemo = 0")
+    @Query("UPDATE runs SET syncState = 'PENDING' WHERE isDemo = 0 AND syncState <> 'CHANGED'")
     suspend fun resetSync()
 
-    @Query("SELECT COUNT(*) FROM runs WHERE syncState = 'PENDING'")
+    @Query("SELECT COUNT(*) FROM runs WHERE syncState IN ('PENDING', 'CHANGED')")
     fun observeWaiting(): Flow<Int>
 
     @Query("SELECT id FROM runs WHERE healthPending = 1 ORDER BY startTime")
@@ -83,8 +87,12 @@ interface RunDao {
     )
     suspend fun withoutWeather(): List<RunMoment>
 
-    @Query("UPDATE runs SET weather = :weather WHERE id = :id")
-    suspend fun setWeather(id: Long, weather: String)
+    /** The server does not look it up, so it has to go there. */
+    @Query(
+        "UPDATE runs SET weather = :weather, updatedAt = MAX(:now, updatedAt + 1), " +
+            "syncState = CASE syncState WHEN 'LOCAL' THEN 'LOCAL' ELSE 'CHANGED' END WHERE id = :id",
+    )
+    suspend fun setWeather(id: Long, weather: String, now: Long)
 
     @Query("SELECT weather FROM runs WHERE id = :id")
     fun observeWeather(id: Long): Flow<String?>

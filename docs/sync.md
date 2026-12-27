@@ -9,13 +9,14 @@ Every run has a UUID (`uuid`), `createdAt`, `updatedAt` and a `syncState`:
 
 - `LOCAL`: not to be sent: demo runs, and runs that were deleted on the server.
 - `PENDING`: recorded or changed, waiting for upload; also without a server.
+- `CHANGED`: the server has it, but not what was added since, such as the weather.
 - `SYNCED`: the server has this version.
 
 The device has a random `deviceId`, created once on first use.
 
 ## Run document (`pacer.run/v1`)
 
-The backup and source of truth on the server. One JSON document per run, in `sync/RunDocument.kt`:
+One JSON document per run, in `sync/RunDocument.kt`, for backup files. The server gets it in three parts, see below.
 
 - `id`, `startTime`, `endTime` (ISO 8601), `demo`.
 - `name`, what the user calls the run, and `namedAt`, when that was chosen. Absent for a run without a name.
@@ -77,7 +78,7 @@ should keep the run documents as the source and only aggregate per-run metrics i
 
 ## The server
 
-[pacer-server](https://git.simoncor.net/golang/pacer-server) keeps the run documents and shows them on a website. It is
+[pacer-server](https://git.simoncor.net/golang/pacer-server) keeps the runs and shows them on a website. It is
 optional and you run it yourself; its readme describes the API. There is no account and no password:
 
 - *Pairing.* The website shows a QR code. After the app has scanned it, the website shows 6 digits, and typing those in
@@ -95,8 +96,14 @@ optional and you run it yourself; its readme describes the API. There is no acco
   another one and scans the code in its settings can switch: it then sends all its runs there. The old profile stays.
 - *Disconnecting.* The phone keeps its old key, which does nothing but lead back to the same runs when the code is
   scanned again. A phone that is removed on the website cannot come back that way.
+- *Sealing.* A run goes to the server as `pacer.sealed/v1` (`sync/SealedRun.kt`): an open part with times, distances,
+  speed and cadence, and two sealed boxes. `place` has the name, the country, the weather and the shape of the route,
+  and `route` the positions with their height and accuracy. The key stays on the phones and browsers of the profile.
+- *Runs from before that.* At the first sync the phone takes the runs that the server can still read, and brings them
+  back sealed.
 - *Sending.* `sync/ServerJob.kt` sends the `PENDING` runs after a run, or once there is a connection. The user's own
   schedules go along. *Sync now* also compares with what the server really has.
+- *Weather.* The server does not know where a run was, so only the phone looks it up, and sends it along.
 - *Names.* A run can get a name on the phone and on the website. The one that was chosen last wins: the phone takes over
   newer names from the server whenever it syncs.
 - *Deleting.* A run deleted on the phone stays on the server. One deleted on the website stays on the phone, and is not

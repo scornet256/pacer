@@ -4,10 +4,13 @@ import com.sun.net.httpserver.HttpServer
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.util.zip.GZIPInputStream
+import kotlinx.serialization.encodeToString
 import net.simoncor.pacer.domain.Schedule
+import net.simoncor.pacer.seal.ProfileKey
 import net.simoncor.pacer.sync.Confirmation
 import net.simoncor.pacer.sync.PacerJson
 import net.simoncor.pacer.sync.RunDocument
+import net.simoncor.pacer.sync.SealedRun
 import net.simoncor.pacer.sync.ServerClient
 import net.simoncor.pacer.sync.ServerException
 import net.simoncor.pacer.sync.ServerLink
@@ -92,13 +95,35 @@ class ServerTest {
         val tracker = RunTracker(startTime = 0)
         for (s in 1..90) tracker.onFix(Fix(s * 1000L, net.simoncor.pacer.domain.LatLon(52.3, 4.65 + s * 4e-5), 4f, 3f))
         val run = RunDocument.from(SyncTest().detail(tracker.finish(90_000, plan = null)))
+        val key = ProfileKey.new()
         answer = 204 to ""
-        client.save(run)
+        client.save(run.id, SealedRun.of(run, "NL", key))
         assertEquals("PUT /api/v1/runs/${run.id}", requests.single())
         assertEquals("Bearer secret", keys.single())
-        assertEquals(run, PacerJson.decodeFromString<RunDocument>(bodies.single()))
+        listOf("\"lat\"", "accuracyM", "\"NL\"", "pacer.run/v1").forEach { assertFalse(it, it in bodies.single()) }
         answer = 200 to bodies.single()
-        assertEquals(run, client.run(run.id))
+        assertEquals(run, client.run(run.id).open(key, run.id))
+        assertThrows(IOException::class.java) { client.run(run.id).open(ProfileKey.new(), run.id) }
+        assertThrows(IOException::class.java) { client.run(run.id).open(key, "another") }
+    }
+
+    @Test
+    fun aReadableRunIsReplacedByASealedOne() {
+        val run = RunDocument.from(
+            SyncTest().detail(RunTracker(startTime = 0).finish(90_000, plan = null)),
+        ).copy(name = "Dam")
+        val key = ProfileKey.new()
+        answer = 200 to """{"ids":["${run.id}"]}"""
+        assertEquals(listOf(run.id), client.readable())
+        answer = 200 to """{"run":${PacerJson.encodeToString(run)},"country":""}"""
+        val (whole, country) = client.readable(run.id)
+        assertEquals(run to "", whole to country)
+        val sealed = SealedRun.of(whole, country, key)
+        assertEquals("Dam", SealedRun.place(key, run.id, sealed.place).name)
+        answer = 204 to ""
+        client.seal(run.id, sealed)
+        assertEquals("PUT /api/v1/readable/${run.id}", requests.last())
+        assertFalse("Dam" in bodies.last())
     }
 
     @Test
