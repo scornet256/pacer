@@ -1,24 +1,15 @@
 package net.simoncor.pacer.seal
 
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
-import javax.crypto.Cipher
-import javax.crypto.Mac
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
+import java.util.Base64
 
 /**
  * What only the phones and browsers of a profile have, never the server. Everything follows from one [secret], which the
  * user can write down as [code]. The website has the same in `seal.js`; `seal-examples.json` keeps the two in step.
  */
 class ProfileKey private constructor(private val secret: ByteArray) {
-    private val key by lazy { SecretKeySpec(derive("seal"), "AES") }
+    private val sealer by lazy { Sealer(derive("seal")) }
 
     /** Proves to the server that someone has the code; it does not lead back to the code or the key. */
     val login: ByteArray by lazy { derive("login") }
@@ -31,59 +22,25 @@ class ProfileKey private constructor(private val secret: ByteArray) {
                 .chunked(GROUP).joinToString("-") { it.joinToString("") }
         }
 
-    /** Compresses and seals [text]. It only opens again as the same [kind] of the same [run]. */
-    fun seal(kind: String, run: String, text: String): ByteArray {
-        val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
-        return byteArrayOf(VERSION) + nonce + cipher(Cipher.ENCRYPT_MODE, nonce, kind, run).doFinal(pack(text))
-    }
+    /** What the server knows: that someone has the code. */
+    val proof: String get() = Base64.getEncoder().encodeToString(login)
 
-    /** Throws [GeneralSecurityException] for a box of another key, run or kind, or one that was changed. */
-    fun open(kind: String, run: String, box: ByteArray): String {
-        if (box.size <= 1 + NONCE_BYTES || box[0] != VERSION) throw GeneralSecurityException("not a box of version 1")
-        val nonce = box.copyOfRange(1, 1 + NONCE_BYTES)
-        val packed = cipher(Cipher.DECRYPT_MODE, nonce, kind, run).doFinal(
-            box,
-            1 + NONCE_BYTES,
-            box.size - 1 - NONCE_BYTES,
-        )
-        return unpack(packed)
-    }
+    /** The short name of this key, which the server knows as well. */
+    val id: String
+        get() = MessageDigest.getInstance("SHA-256").digest(proof.toByteArray()).take(ID_BYTES)
+            .joinToString("") { "%02x".format(it) }
 
-    /** Its length in 4 bytes, the compressed text, and zeros. */
-    private fun pack(text: String): ByteArray {
-        val small = ByteArrayOutputStream().also { out ->
-            GZIPOutputStream(out).use { it.write(text.toByteArray()) }
-        }.toByteArray()
-        val size = (4 + small.size + STEP - 1) / STEP * STEP
-        return ByteBuffer.allocate(size).putInt(small.size).put(small).array()
-    }
+    /** See [Sealer.seal]. */
+    fun seal(kind: String, run: String, text: String): ByteArray = sealer.seal(kind, run, text)
 
-    private fun unpack(packed: ByteArray): String {
-        val length = ByteBuffer.wrap(packed).getInt()
-        if (length !in 0..packed.size - 4) throw GeneralSecurityException("cut off")
-        return GZIPInputStream(ByteArrayInputStream(packed, 4, length)).use { it.readBytes().decodeToString() }
-    }
+    /** See [Sealer.open]. */
+    fun open(kind: String, run: String, box: ByteArray): String = sealer.open(kind, run, box)
 
-    private fun cipher(mode: Int, nonce: ByteArray, kind: String, run: String) =
-        Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(mode, key, GCMParameterSpec(TAG_BITS, nonce))
-            updateAAD("$PREFIX $kind $run".toByteArray())
-        }
-
-    /** HKDF-SHA256 without a salt, for 32 bytes: the secret is random already. */
-    private fun derive(purpose: String): ByteArray =
-        hmac(hmac(ByteArray(HASH_BYTES), secret), "$PREFIX $purpose".toByteArray() + 1)
+    private fun derive(purpose: String): ByteArray = hkdf(secret, "$PREFIX $purpose".toByteArray())
 
     companion object {
-        private const val PREFIX = "pacer/v1"
-        private const val VERSION: Byte = 1
+        private const val ID_BYTES = 8
         private const val SECRET_BYTES = 16
-        private const val HASH_BYTES = 32
-        private const val NONCE_BYTES = 12
-        private const val TAG_BITS = 128
-
-        /** Sizes are rounded up to this, so they tell little about what is inside. */
-        private const val STEP = 1024
         private const val CODE_LENGTH = 28
         private const val GROUP = 4
 
@@ -125,8 +82,5 @@ class ProfileKey private constructor(private val secret: ByteArray) {
             val at = from + b
             value shl 1 or (bytes[at / 8].toInt() shr (7 - at % 8) and 1)
         }
-
-        private fun hmac(key: ByteArray, data: ByteArray): ByteArray =
-            Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
     }
 }

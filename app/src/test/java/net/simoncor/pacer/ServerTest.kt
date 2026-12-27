@@ -5,6 +5,7 @@ import java.io.IOException
 import java.net.InetSocketAddress
 import java.util.zip.GZIPInputStream
 import net.simoncor.pacer.domain.Schedule
+import net.simoncor.pacer.sync.Confirmation
 import net.simoncor.pacer.sync.PacerJson
 import net.simoncor.pacer.sync.RunDocument
 import net.simoncor.pacer.sync.ServerClient
@@ -47,28 +48,22 @@ class ServerTest {
 
     @Test
     fun onlyTheQrCodeOfAServerIsALink() {
-        val link = ServerLink("https://pacer.example.com", "ABC")
-        assertEquals(link, ServerLink.parse("https://pacer.example.com/link#ABC"))
-        assertEquals(link, ServerLink.parse("pacer:https://pacer.example.com/link#ABC"))
+        val secret = "abcdefghijklmnopqrst-_"
+        val link = ServerLink("https://pacer.example.com", "ABC", secret)
+        assertEquals(link, ServerLink.parse("https://pacer.example.com/link#ABC.$secret"))
+        assertEquals(link, ServerLink.parse("pacer:https://pacer.example.com/link#ABC.$secret"))
+        assertEquals("http://localhost:8080", ServerLink.parse("http://localhost:8080/link#A.$secret")?.base)
         listOf(
-            "http://192.168.1.20:8080", "http://10.0.2.2:8080", "http://172.16.0.1", "http://100.100.1.2:8080",
-            "http://[fd00::1]:8080", "http://[fe80::1]", "http://localhost:8080", "http://nas:8080",
-            "http://pacer01.example.internal:8080", "http://Pacer.local",
-        ).forEach {
-            val home = ServerLink.parse("$it/link#A")
-            assertEquals(it, home?.base)
-            assertEquals(false, home?.encrypted)
-        }
-        listOf(
-            "http://pacer.example.com/link#ABC",
-            "http://8.8.8.8:8080/link#ABC",
-            "http://172.32.0.1/link#ABC",
-            "http://192.168.1.example.com/link#ABC",
-            "http://[2001:db8::1]/link#ABC",
-            "ftp://192.168.1.20/link#ABC",
+            "http://pacer.example.com/link#ABC.$secret",
+            "http://192.168.1.20:8080/link#ABC.$secret",
+            "http://nas:8080/link#ABC.$secret",
+            "ftp://localhost/link#ABC.$secret",
             "https://pacer.example.com/link",
-            "https://pacer.example.com/other#ABC",
-            "https://user@pacer.example.com/link#ABC",
+            "https://pacer.example.com/link#ABC",
+            "https://pacer.example.com/link#ABC.short",
+            "https://pacer.example.com/link#ABC.$secret.more",
+            "https://pacer.example.com/other#ABC.$secret",
+            "https://user@pacer.example.com/link#ABC.$secret",
             "WIFI:S:home;;",
             "not a link",
             "",
@@ -77,15 +72,18 @@ class ServerTest {
 
     @Test
     fun pairingAsksWithoutAKey() {
-        answer = 200 to """{"ticket":"T","kind":"pair","browser":"Firefox on Linux","server":"pacer","expiresInS":9}"""
-        val scan = ServerClient(base).scan("ABC")
+        answer =
+            200 to """{"ticket":"T","kind":"pair","browser":"Firefox on Linux","server":"pacer","gives":"phone",""" +
+            """"publicKey":"B","keyId":"","expiresInS":9}"""
+        val scan = ServerClient(base).scan("ABC", "P", needsKey = false)
         assertEquals("T", scan.ticket)
         assertFalse(scan.isLogin)
+        assertTrue(scan.phoneGives)
         assertNull(keys.single())
-        assertEquals("""{"token":"ABC"}""", bodies.single())
+        assertEquals("""{"token":"ABC","publicKey":"P","needsKey":false}""", bodies.single())
         answer = 200 to """{"server":"pacer","key":"K"}"""
-        assertEquals("K", ServerClient(base).confirm("T", "012345", "Phone").key)
-        assertEquals("""{"ticket":"T","code":"012345","name":"Phone"}""", bodies.last())
+        assertEquals("K", ServerClient(base).confirm(Confirmation("T", "012345", "Phone", "box", "proof")).key)
+        assertEquals("""{"ticket":"T","code":"012345","name":"Phone","box":"box","proof":"proof"}""", bodies.last())
         assertEquals(listOf("POST /api/v1/link/scan", "POST /api/v1/link/confirm"), requests)
     }
 
@@ -114,7 +112,7 @@ class ServerTest {
     @Test
     fun problemsAreIoExceptionsWithTheReason() {
         answer = 403 to """{"error":"wrong_code","message":"that code is not right"}"""
-        val wrong = assertThrows(ServerException::class.java) { client.confirm("T", "1", "Phone") }
+        val wrong = assertThrows(ServerException::class.java) { client.confirm(Confirmation("T", "1", "Phone")) }
         assertEquals(403 to "wrong_code", wrong.status to wrong.error)
         answer = 502 to "<html>proxy</html>"
         assertEquals("", assertThrows(ServerException::class.java) { client.runs() }.error)

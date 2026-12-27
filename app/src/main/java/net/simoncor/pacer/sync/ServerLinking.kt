@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.simoncor.pacer.PacerApplication
 import net.simoncor.pacer.R
+import net.simoncor.pacer.seal.LinkLock
 import net.simoncor.pacer.ui.mayUseLocalNetwork
 
 /**
@@ -19,7 +20,13 @@ import net.simoncor.pacer.ui.mayUseLocalNetwork
  */
 object ServerLinking {
     /** The digits to type; [mistakes] so far, [busy] while the server looks at them. */
-    data class Ask(val link: ServerLink, val scan: Scan, val mistakes: Int = 0, val busy: Boolean = false)
+    data class Ask(
+        val link: ServerLink,
+        val lock: LinkLock,
+        val scan: Scan,
+        val mistakes: Int = 0,
+        val busy: Boolean = false,
+    )
 
     private val _ask = MutableStateFlow<Ask?>(null)
     val ask = _ask.asStateFlow()
@@ -47,7 +54,8 @@ object ServerLinking {
             }
             _connecting.value = true
             try {
-                _ask.value = Ask(link, ServerSync.scan(app, link))
+                val lock = LinkLock(link.secret)
+                _ask.value = Ask(link, lock, ServerSync.scan(app, link, lock))
             } catch (e: IOException) {
                 Log.w("Pacer", "Scanning a server code failed", e)
                 say(app, message(app, e))
@@ -63,9 +71,13 @@ object ServerLinking {
         _ask.value = now.copy(busy = true)
         app.appScope.launch {
             try {
-                val connected = ServerSync.confirm(app, now.link, now.scan, code)
+                val connected = ServerSync.confirm(app, now.link, now.lock, now.scan, code)
                 _ask.value = null
-                if (connected) Backup.sync(app) else say(app, R.string.server_logged_in)
+                when {
+                    connected -> Backup.sync(app)
+                    now.scan.phoneGives -> say(app, R.string.server_logged_in)
+                    else -> say(app, R.string.server_has_key)
+                }
             } catch (e: IOException) {
                 Log.w("Pacer", "Confirming a server code failed", e)
                 if (e is ServerException && e.error == "wrong_code") {
@@ -83,6 +95,7 @@ object ServerLinking {
     }
 
     private fun message(app: PacerApplication, e: IOException): Int = when {
+        e is ServerSync.NoKey || e is ServerException && e.error == "other_key" -> R.string.server_no_key
         e !is ServerException && !mayUseLocalNetwork(app) -> R.string.server_local_network
         e !is ServerException -> R.string.server_unreachable
         e.status == HttpURLConnection.HTTP_GONE -> R.string.server_expired

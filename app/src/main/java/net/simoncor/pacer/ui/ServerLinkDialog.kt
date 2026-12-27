@@ -123,9 +123,6 @@ fun ServerLinkDialog() {
                         else -> stringResource(R.string.server_pair_text)
                     },
                 )
-                if (!ask.scan.isLogin && !ask.link.encrypted) {
-                    Text(stringResource(R.string.server_http), color = MaterialTheme.colorScheme.error)
-                }
                 OutlinedTextField(
                     value = code,
                     onValueChange = { typed ->

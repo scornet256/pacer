@@ -6,11 +6,14 @@ import android.provider.Settings
 import android.util.Log
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.security.GeneralSecurityException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.simoncor.pacer.PacerApplication
+import net.simoncor.pacer.seal.LinkLock
+import net.simoncor.pacer.seal.ProfileKey
 import net.simoncor.pacer.settings.Server
 
 /**
@@ -27,6 +30,7 @@ object ServerSync {
 
     /** Sends what the server does not have yet and returns how many runs that were. */
     suspend fun sync(app: PacerApplication): Int = withServer(app) { client ->
+        agreeOnKey(app, client)
         app.runs.compareWith(client.runs())
         var sent = 0
         for (run in app.runs.pendingSync()) {
@@ -52,6 +56,18 @@ object ServerSync {
         sent
     }
 
+    /** Gives a profile without a key one, and notices when this phone has the wrong one. */
+    private suspend fun agreeOnKey(app: PacerApplication, client: ServerClient) {
+        val there = client.status().keyId ?: return
+        val here = app.server.current()?.code?.let(ProfileKey::of)
+        if (there.isEmpty()) {
+            val key = here ?: ProfileKey.new().also { app.server.setCode(it.code, isNew = true) }
+            client.saveProof(key.proof)
+        } else if (here != null && here.id != there) {
+            app.server.forgetCode()
+        }
+    }
+
     private fun ServerClient.ids(): Set<String> = runs().map { it.id }.toSet()
 
     /** The ids of runs on the server that are not on this phone. */
@@ -73,30 +89,75 @@ object ServerSync {
         restored
     }
 
+    /** The profile has a key already, and this phone does not have it. */
+    class NoKey : IOException("this phone does not have the key of its profile")
+
     /** After the QR code of [link] was scanned: what it is for, and a ticket to confirm it with. */
-    suspend fun scan(app: PacerApplication, link: ServerLink): Scan = withContext(Dispatchers.IO) {
+    suspend fun scan(app: PacerApplication, link: ServerLink, lock: LinkLock): Scan = withContext(Dispatchers.IO) {
         // The key goes to its own server only, whatever address is in a QR code.
-        ServerClient(link.base, app.server.keyFor(link.base)).scan(link.token)
+        val key = app.server.keyFor(link.base)
+        val code = app.server.codeFor(link.base)
+        val scan = ServerClient(link.base, key).scan(link.token, lock.publicKey, needsKey = key != null && code == null)
+        if (scan.phoneGives && scan.keyId.isNotEmpty() && code == null) throw NoKey()
+        scan
     }
 
-    /** Sends the typed [code]. Returns whether that connected this phone; if not, it only logged a browser in. */
-    suspend fun confirm(app: PacerApplication, link: ServerLink, scan: Scan, code: String): Boolean =
-        withContext(Dispatchers.IO) {
-            val key = app.server.keyFor(link.base)
-            val done = ServerClient(link.base, key).confirm(scan.ticket, code, phoneName(app))
-            if (scan.isLogin && app.server.current()?.refused == false) return@withContext false
-            // Without a new key the server never heard that this phone disconnected, so the old one still works.
-            val newKey = done.key ?: key ?: throw IOException("the server gave no key")
-            app.server.set(Server(link.base, newKey, done.server))
-            // Another server may miss runs that the last one had.
-            app.runs.resetSync()
-            try {
-                app.settings.addSchedules(ServerClient(link.base, newKey).schedules())
-            } catch (e: IOException) {
-                Log.w(TAG, "The schedules on the server were not read", e)
+    /**
+     * Sends the typed [code]. Returns whether that connected this phone; if not, it only logged a browser in, or got the
+     * key of its profile.
+     */
+    suspend fun confirm(app: PacerApplication, link: ServerLink, lock: LinkLock, scan: Scan, code: String): Boolean =
+        this.lock.withLock {
+            withContext(Dispatchers.IO) {
+                val key = app.server.keyFor(link.base)
+                val known = app.server.codeFor(link.base)
+                val given = if (scan.phoneGives) known?.let(ProfileKey::of) ?: ProfileKey.new() else null
+                val isNew = given != null && known == null
+                val connected = app.server.current()?.let { it.base == link.base && !it.refused } == true
+                // Kept before the server hears of it, so that it is not lost with the answer.
+                if (connected && isNew) app.server.setCode(given.code, isNew = true)
+
+                val done = ServerClient(link.base, key).confirm(
+                    Confirmation(
+                        scan.ticket,
+                        code,
+                        phoneName(app),
+                        box = given?.let { lock.give(scan.publicKey, it.code) },
+                        proof = given?.proof,
+                    ),
+                )
+                val recovery = given?.code ?: taken(lock, scan, done)
+                if (connected && done.key == null) {
+                    if (given == null) app.server.setCode(recovery)
+                    return@withContext false
+                }
+                // Without a new key the server never heard that this phone disconnected, so the old one still works.
+                val newKey = done.key ?: key ?: throw IOException("the server gave no key")
+                app.server.set(Server(link.base, newKey, done.server, code = recovery, codeIsNew = isNew))
+                // Another server may miss runs that the last one had.
+                app.runs.resetSync()
+                try {
+                    app.settings.addSchedules(ServerClient(link.base, newKey).schedules())
+                } catch (e: IOException) {
+                    Log.w(TAG, "The schedules on the server were not read", e)
+                }
+                true
             }
-            true
         }
+
+    private fun taken(lock: LinkLock, scan: Scan, done: Confirmed): String = try {
+        val code = lock.take(scan.publicKey, done.box ?: throw IOException("the browser gave no key"))
+        ProfileKey.of(code)?.code ?: throw IOException("the browser gave something else than a key")
+    } catch (e: GeneralSecurityException) {
+        throw IOException("the key of the browser does not open", e)
+    }
+
+    /** Takes a typed recovery [code]; false when it is not the one of this profile. */
+    suspend fun recover(app: PacerApplication, code: ProfileKey): Boolean = withServer(app) { client ->
+        val right = client.status().keyId == code.id
+        if (right) app.server.setCode(code.code)
+        right
+    }
 
     /** Ends the connection, and tells the server when it can be reached. Scanning its QR code again brings it back. */
     suspend fun disconnect(app: PacerApplication) = lock.withLock {

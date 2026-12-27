@@ -34,7 +34,7 @@
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
-    <!-- Cleartext is for a Pacer server at home without HTTPS; ServerLink refuses it for any other address. -->
+    <!-- Cleartext is for trying out a server on the same computer; ServerLink refuses it for any other address. -->
     <application
         android:name=".PacerApplication"
         android:allowBackup="true"

@@ -56,6 +56,7 @@ fun PacerApp() {
 
     DemoQuestion()
     ServerLinkDialog()
+    NewRecoveryCode()
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         val runId = openRunId

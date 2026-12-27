@@ -15,15 +15,15 @@ import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 import net.simoncor.pacer.domain.Schedule
 
-/** What the QR code of a Pacer server says: where the server is, and a token that works once. */
-data class ServerLink(val base: String, val token: String) {
-    /** Without HTTPS others on the network can read along. */
-    val encrypted: Boolean get() = base.startsWith("https:")
-
+/**
+ * What the QR code of a Pacer server says: where the server is, a token that works once, and a secret of the browser that
+ * the server does not know.
+ */
+data class ServerLink(val base: String, val token: String, val secret: String) {
     companion object {
         /**
-         * Reads `https://host/link#token`, also with `pacer:` in front; null for any other QR code. Plain `http` is only
-         * for a server at home, where a certificate is hard to get.
+         * Reads `https://host/link#token.secret`, also with `pacer:` in front; null for any other QR code. Plain `http`
+         * is only for trying out a server on the same computer, as browsers seal nothing without HTTPS.
          */
         fun parse(text: String): ServerLink? {
             val uri = try {
@@ -31,32 +31,19 @@ data class ServerLink(val base: String, val token: String) {
             } catch (ignored: URISyntaxException) {
                 return null
             }
-            val secure = uri.scheme == "https" || (uri.scheme == "http" && isAtHome(uri.host.orEmpty()))
-            val token = uri.fragment.orEmpty()
+            val secure = uri.scheme == "https" || (uri.scheme == "http" && uri.host == "localhost")
+            val (token, secret) = uri.fragment.orEmpty().split('.').takeIf { it.size == 2 } ?: return null
             val path = uri.path.orEmpty()
-            if (!secure || uri.host == null || uri.userInfo != null || token.isEmpty() || !path.endsWith("/link")) {
+            if (!secure ||
+                uri.host == null ||
+                uri.userInfo != null ||
+                token.isEmpty() ||
+                !path.endsWith("/link") ||
+                !Regex("[A-Za-z0-9_-]{22}").matches(secret)
+            ) {
                 return null
             }
-            return ServerLink("${uri.scheme}://${uri.authority}${path.removeSuffix("/link")}", token)
-        }
-
-        private val homeNames = listOf(".local", ".lan", ".home", ".internal", ".home.arpa", ".localdomain")
-
-        /** Whether [host] is an address or name that only means something in a private network. */
-        private fun isAtHome(host: String): Boolean {
-            val name = host.lowercase().removeSurrounding("[", "]")
-            if (':' in name) return name == "::1" || Regex("(f[cd]|fe[89ab])[0-9a-f]{0,2}:.*").matches(name)
-            val parts = name.split('.').map { it.toIntOrNull() }
-            if (parts.size == 4 && parts.all { it in 0..255 }) {
-                val (a, b) = parts.map { it ?: 0 }
-                return a == 10 ||
-                    a == 127 ||
-                    (a == 172 && b in 16..31) ||
-                    (a == 192 && b == 168) ||
-                    // what VPNs such as Tailscale give out
-                    (a == 100 && b in 64..127)
-            }
-            return name.isNotEmpty() && ('.' !in name || homeNames.any { name.endsWith(it) })
+            return ServerLink("${uri.scheme}://${uri.authority}${path.removeSuffix("/link")}", token, secret)
         }
     }
 }
@@ -66,7 +53,8 @@ class ServerException(val status: Int, val error: String) : IOException("server 
 
 /**
  * The answer to a scan. [kind] is `pair` or `login`, [browser] the one that shows the QR code. [move]: that browser is
- * logged in to another profile than the one this phone is connected to.
+ * logged in to another profile than the one this phone is connected to. [gives] is `phone` or `browser`: who has the key
+ * of the profile. [keyId] is the key that the profile of this phone has already, empty when it has none.
  */
 @Serializable
 data class Scan(
@@ -75,7 +63,11 @@ data class Scan(
     val browser: String = "",
     val server: String = "",
     val move: Boolean = false,
+    val publicKey: String = "",
+    val gives: String = "",
+    val keyId: String = "",
 ) {
+    val phoneGives: Boolean get() = gives == "phone"
     val isLogin: Boolean get() = kind == "login"
 }
 
@@ -87,9 +79,23 @@ data class ServerRun(val id: String, val name: String? = null, val namedAt: Stri
         get() = namedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0
 }
 
-/** [key] is only there after pairing. */
+/** [key] is only there after pairing, [box] when the browser gave the key of the profile. */
 @Serializable
-data class Confirmed(val server: String = "", val key: String? = null)
+data class Confirmed(val server: String = "", val key: String? = null, val box: String? = null)
+
+/** What the phone sends along with the digits. [box] and [proof] when it is the one that gives the key. */
+@Serializable
+data class Confirmation(
+    val ticket: String,
+    val code: String,
+    val name: String,
+    val box: String? = null,
+    val proof: String? = null,
+)
+
+/** [keyId] is empty when the profile has no key yet, and null on a server from before there were keys. */
+@Serializable
+data class ServerStatus(val keyId: String? = null)
 
 /**
  * The calls to a Pacer server (`golang/pacer-server`), with the [key] this phone got when it was paired. Everything here
@@ -97,10 +103,18 @@ data class Confirmed(val server: String = "", val key: String? = null)
  */
 @OptIn(ExperimentalSerializationApi::class)
 class ServerClient(private val base: String, private val key: String? = null) {
-    fun scan(token: String): Scan = decode(send("POST", "/link/scan", mapOf("token" to token)))
+    /** [needsKey]: this phone does not have the key of its profile. */
+    fun scan(token: String, publicKey: String, needsKey: Boolean): Scan =
+        decode(send("POST", "/link/scan", ScanRequest(token, publicKey, needsKey)))
 
-    fun confirm(ticket: String, code: String, name: String): Confirmed =
-        decode(send("POST", "/link/confirm", mapOf("ticket" to ticket, "code" to code, "name" to name)))
+    fun confirm(confirmation: Confirmation): Confirmed = decode(send("POST", "/link/confirm", confirmation))
+
+    fun status(): ServerStatus = decode(send("GET", "/status"))
+
+    /** Tells which key a profile without one has from now on. */
+    fun saveProof(proof: String) {
+        send("PUT", "/key", mapOf("proof" to proof))
+    }
 
     /** The runs on the server. */
     fun runs(): List<ServerRun> = decode<RunList>(send("GET", "/runs")).runs
@@ -158,6 +172,9 @@ class ServerClient(private val base: String, private val key: String? = null) {
         val problem = runCatching { PacerJson.decodeFromString<Problem>(text) }.getOrNull()
         throw ServerException(responseCode, problem?.error.orEmpty())
     }
+
+    @Serializable
+    private data class ScanRequest(val token: String, val publicKey: String, val needsKey: Boolean)
 
     @Serializable
     private data class RunList(val runs: List<ServerRun> = emptyList())

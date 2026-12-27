@@ -83,9 +83,12 @@ optional and you run it yourself; its readme describes the API. There is no acco
 - *Pairing.* The website shows a QR code. After the app has scanned it, the website shows 6 digits, and typing those in
   the app gives the phone a key of its own. A phone that is new to the server gets a profile there with only its own
   runs, and the browser is logged in to it. After that, scanning the code logs a browser in.
-- *The address.* It is in the QR code, so any server works without typing one. It needs HTTPS; plain `http`, as in
-  `http://192.168.1.20:8080`, is only accepted for private addresses and names, with a warning. The server has to know
-  that address too, as its `PACER_URL`.
+- *The address.* It is in the QR code, so any server works without typing one. It needs HTTPS, also at home: browsers
+  only encrypt with it. The exception is `http://localhost`, for trying out a server. The server has to know its address
+  too, as its `PACER_URL`.
+- *The recovery code.* The phone makes one for a profile that has none, and hands it to the browser when it logs in, in
+  a way that the server cannot read. Everything that seals the routes follows from it, and with it someone who lost all
+  phones gets back in. How that works is in `docs/encryption.md` of the server.
 - *A second phone.* The code in the settings of the website connects another phone to the same runs. Each phone sends
   what it has; *Restore* gets the runs of the other.
 - *Another profile.* Starting from a backup file on the login page makes a new profile. A phone that is connected to

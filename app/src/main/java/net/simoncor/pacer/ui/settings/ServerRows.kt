@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,7 +46,9 @@ import net.simoncor.pacer.sync.Backup
 import net.simoncor.pacer.sync.ServerJob
 import net.simoncor.pacer.sync.ServerLinking
 import net.simoncor.pacer.sync.ServerSync
+import net.simoncor.pacer.ui.EnterRecoveryCodeDialog
 import net.simoncor.pacer.ui.LocalFormatter
+import net.simoncor.pacer.ui.RecoveryCodeDialog
 import net.simoncor.pacer.ui.common.TileButton
 import net.simoncor.pacer.ui.mayUseLocalNetwork
 import net.simoncor.pacer.ui.rememberLocalNetwork
@@ -132,6 +135,7 @@ private fun Paired(server: Server, busy: Boolean, app: PacerApplication, onScan:
     }
     var missing by remember { mutableStateOf<Int?>(null) }
     var disconnecting by remember { mutableStateOf(false) }
+    var recovery by remember { mutableStateOf(false) }
 
     Column {
         Text(
@@ -187,6 +191,31 @@ private fun Paired(server: Server, busy: Boolean, app: PacerApplication, onScan:
                 modifier = Modifier.weight(1f),
                 onClick = { disconnecting = true },
             )
+        }
+        if (server.code == null) {
+            Text(
+                stringResource(R.string.server_no_key),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        TileButton(
+            stringResource(if (server.code == null) R.string.recovery_enter else R.string.recovery_show),
+            { recovery = true },
+            Modifier.fillMaxWidth(),
+            enabled = !busy,
+        )
+    }
+
+    if (recovery && server.code != null) RecoveryCodeDialog(server.code) { recovery = false }
+    if (recovery && server.code == null) {
+        EnterRecoveryCodeDialog({ recovery = false }) { key ->
+            try {
+                ServerSync.recover(app, key)
+            } catch (e: IOException) {
+                Log.w("Pacer", "Checking a recovery code failed", e)
+                null
+            }
         }
     }
 
