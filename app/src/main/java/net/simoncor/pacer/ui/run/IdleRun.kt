@@ -337,7 +337,7 @@ private fun PlanRing(plan: Schedule?, onStart: () -> Unit) {
             onClick = onStart,
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(200.dp),
         ) {
             Column(
@@ -348,6 +348,8 @@ private fun PlanRing(plan: Schedule?, onStart: () -> Unit) {
                     painterResource(R.drawable.ic_line_play),
                     contentDescription = null,
                     modifier = Modifier.size(48.dp),
+                    // Green like the start of a run on the map.
+                    tint = MaterialTheme.colorScheme.tertiary,
                 )
                 Text(
                     stringResource(R.string.start_run),

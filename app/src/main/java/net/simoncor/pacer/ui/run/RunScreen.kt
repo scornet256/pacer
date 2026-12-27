@@ -289,11 +289,7 @@ private fun LiveRing(live: LiveRun) {
     } else {
         blockColor(type).copy(alpha = 0.28f).compositeOver(MaterialTheme.colorScheme.surface)
     }
-    val content = if (type == BlockType.RUN) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val content = MaterialTheme.colorScheme.onSurface
 
     Box(Modifier.size(256.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
