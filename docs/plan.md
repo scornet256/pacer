@@ -99,9 +99,12 @@ through the same code path.
 
 ## UX
 
-Navigation is a floating, pill-shaped bottom bar (M3 Expressive "floating toolbar" style) with three tabs:
-**Run**, **History**, **Settings**. Material You dynamic colour,
-edge-to-edge, predictive back, light and dark.
+Navigation is a floating bottom bar with three tabs: **Run**, **History**, **Settings**. Edge-to-edge, predictive back,
+light and dark.
+
+The app looks like the website: the same colours (noctalia and noctalia-light), fonts, line icons and tiles with a
+command on top. It does not follow the colours of the wallpaper. The parts are in `ui/common/Tiles.kt` and
+`ui/theme/Theme.kt`. The fonts, Maven Pro and JetBrains Mono, have the SIL Open Font License.
 
 ### Run tab
 

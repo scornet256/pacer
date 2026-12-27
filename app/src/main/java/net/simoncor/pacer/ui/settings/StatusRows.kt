@@ -96,7 +96,7 @@ fun SensorRows(sensors: List<SensorCheck>) {
     Column {
         sensors.sortedBy { it.name.lowercase() }.forEach {
             StatusRow(
-                icon = if (it.present) R.drawable.ic_line_check else R.drawable.ic_line_missing,
+                icon = if (it.present) R.drawable.ic_line_check else R.drawable.ic_line_minus,
                 ok = it.present,
                 name = it.name,
                 status = stringResource(if (it.present) R.string.sensor_present else R.string.sensor_missing),

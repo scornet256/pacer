@@ -13,10 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -24,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +46,7 @@ import kotlinx.coroutines.launch
 import net.simoncor.pacer.R
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.Schedule
+import net.simoncor.pacer.ui.common.TileButton
 
 /** Quick form for an interval schedule: how many runs, how long each run and walk, optional warm-up/cool-down. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,10 +100,10 @@ fun ScheduleEditor(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (initial != null) {
-                    TextButton(onClick = { onDelete(initial) }) { Text(stringResource(R.string.schedule_delete)) }
+                    TileButton(stringResource(R.string.schedule_delete), { onDelete(initial) }, danger = true)
                 }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = { onSave(draft) }) { Text(stringResource(R.string.schedule_save)) }
+                TileButton(stringResource(R.string.schedule_save), { onSave(draft) }, primary = true)
             }
         }
     }
@@ -163,7 +160,7 @@ private fun Stepper(label: String, value: String, onStep: (up: Boolean, step: In
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         RepeatButton(onStep = { onStep(false, it) }) {
-            Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.decrease))
+            Icon(painterResource(R.drawable.ic_line_minus), contentDescription = stringResource(R.string.decrease))
         }
         Text(
             value,
@@ -173,7 +170,7 @@ private fun Stepper(label: String, value: String, onStep: (up: Boolean, step: In
             modifier = Modifier.widthIn(min = 72.dp),
         )
         RepeatButton(onStep = { onStep(true, it) }) {
-            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.increase))
+            Icon(painterResource(R.drawable.ic_line_plus), contentDescription = stringResource(R.string.increase))
         }
         Spacer(Modifier.width(4.dp))
     }
@@ -218,6 +215,7 @@ private fun RepeatButton(onStep: (step: Int) -> Boolean, content: @Composable ()
         onClick = {
             if (!repeated.value && step(1)) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         },
+        shape = MaterialTheme.shapes.small,
         interactionSource = interactions,
         content = content,
     )

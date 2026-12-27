@@ -12,9 +12,9 @@
     <string name="state_standing">Standing</string>
     <string name="gps_waiting">Waiting for GPS…</string>
     <string name="gps_ok">GPS ±%1$d m</string>
-    <string name="action_break">Take a break</string>
-    <string name="action_resume">Resume run</string>
-    <string name="action_stop">Hold to stop</string>
+    <string name="action_break">take a break</string>
+    <string name="action_resume">resume run</string>
+    <string name="action_stop">hold to stop</string>
     <string name="stop_hint">Hold the button to stop the run</string>
     <string name="run_too_short">Too short to save</string>
     <string name="run_save_failed">Saving failed. Free up some space and restart Pacer; the run is kept until then.</string>
@@ -38,6 +38,7 @@
     <string name="schedule_free">Free run</string>
     <string name="schedule_free_hint">No timer, just record</string>
     <string name="schedule_total">%1$s in total</string>
+    <string name="schedule_add">new schedule</string>
     <string name="schedule_new">New schedule</string>
     <string name="schedule_edit">Edit schedule</string>
     <string name="schedule_repeats">Runs</string>
@@ -45,8 +46,8 @@
     <string name="schedule_walk">Walk time</string>
     <string name="schedule_warmup">Warm-up walk</string>
     <string name="schedule_cooldown">Cool-down walk</string>
-    <string name="schedule_save">Save</string>
-    <string name="schedule_delete">Delete</string>
+    <string name="schedule_save">save</string>
+    <string name="schedule_delete">delete</string>
     <string name="decrease">Less</string>
     <string name="increase">More</string>
     <string name="permission_location">Pacer needs precise location to record your route. Allow it in the app settings.</string>
@@ -189,7 +190,7 @@
     <string name="update_none">Up to date</string>
     <string name="update_available">%1$s available</string>
     <string name="update_unknown">Not checked</string>
-    <string name="update_install">Update to %1$s</string>
+    <string name="update_install">update to %1$s</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
     <string name="update_installing">Installing…</string>
     <string name="update_allow">Allow Pacer to install updates, then tap Update again.</string>

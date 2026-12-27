@@ -64,7 +64,7 @@ fun MetricChart(
     val measurer = rememberTextMeasurer()
     val axisStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val grid = MaterialTheme.colorScheme.outlineVariant
-    val band = WalkColor.copy(alpha = 0.14f)
+    val band = walkColor.copy(alpha = 0.14f)
 
     Column {
         Row {

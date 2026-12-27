@@ -34,6 +34,7 @@ import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.Segment
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.TrackPoint
+import net.simoncor.pacer.ui.theme.LocalAccents
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -52,8 +53,9 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
-// Walking stands out on both map styles; running uses the theme's primary colour.
-val WalkColor = androidx.compose.ui.graphics.Color(0xFFFF8F00)
+/** For walking, in the graphs, the ring and on the map. */
+val walkColor: androidx.compose.ui.graphics.Color
+    @Composable get() = LocalAccents.current.warning
 
 // OpenFreeMap: OpenStreetMap vector tiles, free for apps, no key.
 internal const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
@@ -102,7 +104,7 @@ internal fun rememberMapView(blank: Int): PacerMapView {
 fun RouteMap(route: Route, mark: () -> LatLon?, modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val runColor = MaterialTheme.colorScheme.primary.toArgb()
-    val walkColor = WalkColor.toArgb()
+    val walkArgb = walkColor.toArgb()
     val padding = with(LocalDensity.current) { 48f * density }.toInt()
     val blank = MaterialTheme.colorScheme.surfaceContainer
     val mapView = rememberMapView(blank.toArgb())
@@ -124,12 +126,12 @@ fun RouteMap(route: Route, mark: () -> LatLon?, modifier: Modifier = Modifier) {
         }
     }
 
-    LaunchedEffect(mapView, route, dark, runColor, walkColor) {
+    LaunchedEffect(mapView, route, dark, runColor, walkArgb) {
         mapView.getMapAsync { map ->
             map.uiSettings.isRotateGesturesEnabled = false
             map.uiSettings.isTiltGesturesEnabled = false
             map.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else STYLE_LIGHT)) { style ->
-                addRoute(style, route, runColor, walkColor)
+                addRoute(style, route, runColor, walkArgb)
                 addMark(style, mark())
                 route.bounds?.let { map.moveCamera(CameraUpdateFactory.newLatLngBounds(it, padding)) }
                 styled = true

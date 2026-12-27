@@ -5,16 +5,12 @@ import android.content.Context
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.simoncor.pacer.R
+import net.simoncor.pacer.ui.common.TileIconButton
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -38,12 +34,8 @@ fun MapZoomButtons(mapView: PacerMapView, modifier: Modifier = Modifier) {
         mapView.getMapAsync { it.animateCamera(CameraUpdateFactory.zoomBy(by), ZOOM_ANIMATION_MS) }
     }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalIconButton(onClick = { zoom(1.0) }) {
-            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.zoom_in))
-        }
-        FilledTonalIconButton(onClick = { zoom(-1.0) }) {
-            Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.zoom_out))
-        }
+        TileIconButton(R.drawable.ic_line_plus, stringResource(R.string.zoom_in), { zoom(1.0) })
+        TileIconButton(R.drawable.ic_line_minus, stringResource(R.string.zoom_out), { zoom(-1.0) })
     }
 }
 

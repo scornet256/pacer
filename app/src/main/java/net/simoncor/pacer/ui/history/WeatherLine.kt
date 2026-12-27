@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -13,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.simoncor.pacer.R
@@ -47,7 +46,7 @@ internal fun WeatherLine(weather: Weather, format: Formatter) {
         ) {
             Text(stringResource(R.string.weather_wind, format.wind(weather.windKmh)), style = style, color = color)
             Icon(
-                Icons.Rounded.ArrowUpward,
+                painterResource(R.drawable.ic_line_up),
                 contentDescription = null,
                 tint = color,
                 modifier = Modifier

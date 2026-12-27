@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -72,6 +70,7 @@ import net.simoncor.pacer.ui.common.Tag
 import net.simoncor.pacer.ui.common.TileGap
 import net.simoncor.pacer.ui.common.TilePadding
 import net.simoncor.pacer.ui.common.currentLocale
+import net.simoncor.pacer.ui.common.tileFrame
 import net.simoncor.pacer.ui.common.tilePart
 import net.simoncor.pacer.ui.theme.LocalAccents
 
@@ -96,7 +95,7 @@ fun HistoryScreen(onOpenRun: (Long) -> Unit) {
 
     if (runs.isEmpty()) {
         EmptyState(
-            icon = Icons.Rounded.History,
+            icon = R.drawable.ic_line_history,
             title = stringResource(R.string.history_empty),
             hint = stringResource(R.string.history_empty_hint),
         )
@@ -108,19 +107,11 @@ fun HistoryScreen(onOpenRun: (Long) -> Unit) {
         val month = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
         runs.groupBy { month.format(Instant.ofEpochMilli(it.startTime).atZone(ZoneId.systemDefault())) }
     }
-    Column(
+    Box(
         Modifier
             .fillMaxSize()
             .statusBarsPadding(),
     ) {
-        if (selecting) {
-            SelectionBar(
-                count = selected.size,
-                onClose = { selected = emptyList() },
-                onSelectAll = { selected = runs.map { it.id } },
-                onDelete = { pendingDelete = selected },
-            )
-        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = TileGap, bottom = FloatingBarClearance),
@@ -181,6 +172,15 @@ fun HistoryScreen(onOpenRun: (Long) -> Unit) {
                 )
             }
         }
+        // Over the list, so nothing moves when the first run is selected.
+        if (selecting) {
+            SelectionBar(
+                count = selected.size,
+                onClose = { selected = emptyList() },
+                onSelectAll = { selected = runs.map { it.id } },
+                onDelete = { pendingDelete = selected },
+            )
+        }
     }
 
     pendingDelete?.let { ids ->
@@ -210,9 +210,12 @@ private fun SelectionBar(count: Int, onClose: () -> Unit, onSelectAll: () -> Uni
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = TileGap, vertical = TileGap)
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(start = 8.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
+            .tileFrame()
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 6.dp),
     ) {
         IconButton(onClick = onClose) {
             Icon(

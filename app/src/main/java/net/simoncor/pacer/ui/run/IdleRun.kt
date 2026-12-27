@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,11 +40,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +71,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
@@ -92,7 +89,8 @@ import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.Schedule
 import net.simoncor.pacer.tracking.Tracking
 import net.simoncor.pacer.ui.FloatingBarClearance
-import net.simoncor.pacer.ui.history.WalkColor
+import net.simoncor.pacer.ui.common.SteadyText
+import net.simoncor.pacer.ui.history.walkColor
 
 /**
  * The Run tab before a run: one big Start button, ringed by the chosen plan (run blocks in the primary colour, walks
@@ -241,9 +239,9 @@ internal fun IdleRun() {
                     },
                     modifier = Modifier.padding(horizontal = 12.dp),
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Icon(painterResource(R.drawable.ic_line_plus), contentDescription = null)
                     Spacer(Modifier.padding(4.dp))
-                    Text(stringResource(R.string.schedule_new))
+                    Text(stringResource(R.string.schedule_add))
                 }
             }
         }
@@ -275,8 +273,9 @@ internal fun IdleRun() {
 private fun PlanButton(plan: Schedule?, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.heightIn(min = 48.dp),
     ) {
         Row(
@@ -289,7 +288,7 @@ private fun PlanButton(plan: Schedule?, onClick: () -> Unit) {
             )
             Spacer(Modifier.width(8.dp))
             Icon(
-                Icons.Rounded.KeyboardArrowDown,
+                painterResource(R.drawable.ic_line_down),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )
@@ -300,7 +299,7 @@ private fun PlanButton(plan: Schedule?, onClick: () -> Unit) {
 @Composable
 internal fun blockColor(type: BlockType): Color = when (type) {
     BlockType.RUN -> MaterialTheme.colorScheme.primary
-    BlockType.WALK -> WalkColor
+    BlockType.WALK -> walkColor
     BlockType.WARMUP, BlockType.COOLDOWN -> MaterialTheme.colorScheme.outline
 }
 
@@ -345,7 +344,11 @@ private fun PlanRing(plan: Schedule?, onStart: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(48.dp))
+                Icon(
+                    painterResource(R.drawable.ic_line_play),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                )
                 Text(
                     stringResource(R.string.start_run),
                     style = MaterialTheme.typography.headlineSmall,
@@ -366,7 +369,7 @@ private fun PlanLegend(plan: Schedule) {
     )
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         if (BlockType.RUN in types) LegendItem(blockColor(BlockType.RUN), stringResource(R.string.legend_running))
-        if (BlockType.WALK in types) LegendItem(WalkColor, stringResource(R.string.legend_walking))
+        if (BlockType.WALK in types) LegendItem(walkColor, stringResource(R.string.legend_walking))
         if (extras.isNotEmpty()) LegendItem(blockColor(BlockType.WARMUP), extras.joinToString(" / "))
     }
 }
@@ -402,7 +405,11 @@ private fun PlanTotals(plan: Schedule) {
 /** A row of a few numbers with dividers between them, as under the ring on the Run tab. */
 @Composable
 internal fun StatStrip(content: @Composable RowScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Row(
             Modifier
                 .height(IntrinsicSize.Min)
@@ -415,12 +422,7 @@ internal fun StatStrip(content: @Composable RowScope.() -> Unit) {
 @Composable
 internal fun StripCell(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)) {
-        Text(
-            value,
-            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
+        SteadyText(value, MaterialTheme.typography.titleMedium)
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -487,7 +489,10 @@ private fun ScheduleRow(
         }
         if (onEdit != null) {
             IconButton(onClick = onEdit) {
-                Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.schedule_edit))
+                Icon(
+                    painterResource(R.drawable.ic_line_pencil),
+                    contentDescription = stringResource(R.string.schedule_edit),
+                )
             }
         } else {
             Spacer(Modifier.width(48.dp))

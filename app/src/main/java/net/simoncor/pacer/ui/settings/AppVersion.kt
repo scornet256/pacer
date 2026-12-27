@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,7 +51,7 @@ internal fun AppVersion(latest: Release?, checked: Boolean) {
         )
         // Offline or server down: say so quietly, like a missing sensor.
         release == null -> StatusRow(
-            icon = R.drawable.ic_line_missing,
+            icon = R.drawable.ic_line_minus,
             ok = false,
             name = current,
             status = stringResource(R.string.update_unknown),
@@ -103,7 +101,7 @@ private fun UpdateButton(release: Release, apk: Asset) {
         }
         UpdateState.Installing -> UpdateHint(stringResource(R.string.update_installing))
         else -> {
-            FilledTonalButton(onClick = {
+            FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = {
                 if (Updater.canInstall(context)) {
                     askedToAllow = false
                     Updater.start(context, apk.url, apk.size)
@@ -117,7 +115,11 @@ private fun UpdateButton(release: Release, apk: Asset) {
                     )
                 }
             }) {
-                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                    painterResource(R.drawable.ic_line_download),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.update_install, release.tag))
             }

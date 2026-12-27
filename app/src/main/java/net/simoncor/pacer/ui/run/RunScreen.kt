@@ -1,6 +1,7 @@
 package net.simoncor.pacer.ui.run
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -19,14 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,11 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,7 +63,8 @@ import net.simoncor.pacer.tracking.LiveRun
 import net.simoncor.pacer.tracking.Tracking
 import net.simoncor.pacer.ui.FloatingBarClearance
 import net.simoncor.pacer.ui.LocalFormatter
-import net.simoncor.pacer.ui.history.WalkColor
+import net.simoncor.pacer.ui.common.SteadyText
+import net.simoncor.pacer.ui.history.walkColor
 
 @Composable
 fun RunScreen(onOpenRun: (Long) -> Unit) {
@@ -143,29 +138,33 @@ private fun LiveRunScreen(live: LiveRun) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalButton(
                     onClick = { Tracking.toggleBreak(context) },
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .weight(1f)
                         .height(56.dp),
                 ) {
-                    Icon(if (onBreak) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = null)
+                    Icon(
+                        painterResource(if (onBreak) R.drawable.ic_line_play else R.drawable.ic_line_pause),
+                        contentDescription = null,
+                    )
                     Spacer(Modifier.padding(4.dp))
                     Text(stringResource(if (onBreak) R.string.action_resume else R.string.action_break))
                 }
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    shape = RoundedCornerShape(28.dp),
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .weight(1f)
                         .height(56.dp)
-                        .clip(RoundedCornerShape(28.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .combinedClickable(
                             onClick = { Toast.makeText(context, R.string.stop_hint, Toast.LENGTH_SHORT).show() },
                             onLongClick = { Tracking.stop(context) },
                         ),
                 ) {
                     Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Stop, contentDescription = null)
+                        Icon(painterResource(R.drawable.ic_line_stop), contentDescription = null)
                         Spacer(Modifier.padding(4.dp))
                         Text(stringResource(R.string.action_stop), style = MaterialTheme.typography.labelLarge)
                     }
@@ -193,7 +192,7 @@ private fun LiveRunScreen(live: LiveRun) {
                 .padding(end = 8.dp),
         ) {
             Icon(
-                if (keepOn) Icons.Rounded.LightMode else Icons.Outlined.LightMode,
+                painterResource(R.drawable.ic_line_sun),
                 contentDescription = stringResource(R.string.keep_screen_on),
                 tint = if (keepOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -227,8 +226,9 @@ private fun LivePill(live: LiveRun) {
     val stats = live.stats
     val gps = stats.accuracyM?.takeIf { stats.hasFix }
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.heightIn(min = 48.dp),
     ) {
         Row(
@@ -239,20 +239,20 @@ private fun LivePill(live: LiveRun) {
                 Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(if (gps != null) FixColor else WalkColor),
+                    .background(if (gps != null) MaterialTheme.colorScheme.tertiary else walkColor),
             )
             Spacer(Modifier.width(10.dp))
             Text(
                 live.schedule?.label ?: stringResource(R.string.schedule_free),
                 style = MaterialTheme.typography.titleMedium,
             )
-            Text(
+            SteadyText(
                 " · " + when {
                     gps == null -> stringResource(R.string.gps_waiting)
                     live.schedule == null -> stringResource(R.string.gps_ok, gps.toInt())
                     else -> Formatter.clock(stats.elapsedMs)
                 },
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -325,11 +325,7 @@ private fun LiveRing(live: LiveRun) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 val (label, big, sub) = ringText(live)
                 Text(label, style = MaterialTheme.typography.titleSmall, color = content.copy(alpha = 0.8f))
-                Text(
-                    big,
-                    style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
-                )
+                SteadyText(big, MaterialTheme.typography.displayMedium)
                 Text(sub, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.8f))
             }
         }
@@ -392,9 +388,6 @@ private fun ringHint(live: LiveRun): String {
 
 // Blocks still to come in the ring.
 private const val DIM = 0.3f
-
-// The GPS dot once there is a fix.
-private val FixColor = Color(0xFF7DDC8A)
 
 @Composable
 private fun nextName(block: Block) = stringResource(
