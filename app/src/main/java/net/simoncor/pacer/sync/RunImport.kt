@@ -5,6 +5,7 @@ import java.io.InputStream
 import java.time.Instant
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipException
+import kotlin.math.abs
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
@@ -49,7 +50,10 @@ object RunImport {
         }
         val complete = try {
             when (unzipped(open).use { schemaOf(it) }?.substringBefore('/')) {
-                "pacer.export" -> unzipped(open).use { PacerJson.decodeFromStream(ExportRuns(::add), it) }
+                "pacer.export" -> unzipped(open).use { input ->
+                    val each = { doc: RunDocument -> add(doc).also { input.refill() } }
+                    PacerJson.decodeFromStream(ExportRuns(each), input)
+                }
                 "pacer.run" -> add(unzipped(open).use { PacerJson.decodeFromStream(RunDocument.serializer(), it) })
                 else -> return null
             }
@@ -60,17 +64,19 @@ object RunImport {
             false
         } catch (ignored: ZipException) {
             false
+        } catch (ignored: LimitedStream.TooLarge) {
+            false
         }
         return Result(imported, duplicates, invalid, complete)
     }
 
     /** Looks at the content for that: the name says little after a trip through other apps. */
-    private fun unzipped(open: () -> InputStream): InputStream {
+    private fun unzipped(open: () -> InputStream): LimitedStream {
         val input = open().buffered()
         input.mark(2)
         val zipped = input.read() == 0x1f && input.read() == 0x8b
         input.reset()
-        return if (zipped) GZIPInputStream(input) else input
+        return LimitedStream(if (zipped) GZIPInputStream(input) else input)
     }
 
     /** The kind of file. Reads no further than that, so damage later in the file does not matter here. */
@@ -118,7 +124,7 @@ object RunImport {
         }
     }
 
-    /** The run in [doc], or null when its track columns do not line up or its times do not parse. */
+    /** The run in [doc], or null when its track columns do not line up, its times do not parse or it was not on earth. */
     fun toRecordedRun(doc: RunDocument): RecordedRun? = runCatching {
         val start = Instant.parse(doc.startTime).toEpochMilli()
         val track = doc.track
@@ -133,6 +139,7 @@ object RunImport {
             track.cadenceSpm?.size,
         )
         if (columns.any { it != size }) return null
+        if (track.lat.any { abs(it) > 90 } || track.lon.any { abs(it) > 180 }) return null
         RecordedRun(
             id = doc.id,
             startTime = start,

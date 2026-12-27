@@ -158,7 +158,7 @@ class ServerClient(private val base: String, private val key: String? = null) {
     fun unpair() = send("DELETE", "/device").disconnect()
 
     private inline fun <reified T> decode(connection: HttpURLConnection): T = try {
-        connection.inputStream.use { PacerJson.decodeFromStream<T>(it) }
+        LimitedStream(connection.inputStream).use { PacerJson.decodeFromStream<T>(it) }
     } catch (e: SerializationException) {
         throw IOException("the server gave an answer Pacer does not know", e)
     }
@@ -185,8 +185,9 @@ class ServerClient(private val base: String, private val key: String? = null) {
 
     private fun HttpURLConnection.checked(): HttpURLConnection {
         if (responseCode in 200..299) return this
-        val text = errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        val problem = runCatching { PacerJson.decodeFromString<Problem>(text) }.getOrNull()
+        val problem = runCatching {
+            errorStream?.let { stream -> LimitedStream(stream).use { PacerJson.decodeFromStream<Problem>(it) } }
+        }.getOrNull()
         throw ServerException(responseCode, problem?.error.orEmpty())
     }
 
