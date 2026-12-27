@@ -9,7 +9,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 const val REPO_URL = "https://git.simoncor.net/simon/pacer"
-private const val LATEST_URL = "https://git.simoncor.net/api/v1/repos/simon/pacer/releases/latest"
+
+/** Where to ask, in this order. GitHub has servers all over the world; its releases are copies of our own. */
+private val SOURCES = listOf(
+    "https://api.github.com/repos/scornet256/pacer/releases/latest",
+    "https://git.simoncor.net/api/v1/repos/simon/pacer/releases/latest",
+)
+
+/** Instead of the one of Android, which names the phone. */
+const val USER_AGENT = "Pacer"
 private const val TIMEOUT_MS = 5_000
 
 @Serializable
@@ -29,21 +37,24 @@ data class Asset(val name: String, val size: Long = 0, @SerialName("browser_down
 
 private val json = Json { ignoreUnknownKeys = true }
 
-/** The latest published release, or null when it can't be fetched (offline, server down). */
-suspend fun latestRelease(): Release? = withContext(Dispatchers.IO) {
-    runCatching {
-        val connection = URL(LATEST_URL).openConnection() as HttpURLConnection
-        connection.connectTimeout = TIMEOUT_MS
-        connection.readTimeout = TIMEOUT_MS
-        connection.setRequestProperty("Accept", "application/json")
-        try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return@runCatching null
-            json.decodeFromString<Release>(connection.inputStream.bufferedReader().use { it.readText() })
-        } finally {
-            connection.disconnect()
-        }
-    }.getOrNull()
+/** The latest published release at the first of [sources] that answers, or null when none does. */
+suspend fun latestRelease(sources: List<String> = SOURCES): Release? = withContext(Dispatchers.IO) {
+    sources.firstNotNullOfOrNull(::askForRelease)
 }
+
+private fun askForRelease(source: String): Release? = runCatching {
+    val connection = URL(source).openConnection() as HttpURLConnection
+    connection.connectTimeout = TIMEOUT_MS
+    connection.readTimeout = TIMEOUT_MS
+    connection.setRequestProperty("Accept", "application/json")
+    connection.setRequestProperty("User-Agent", USER_AGENT)
+    try {
+        if (connection.responseCode != HttpURLConnection.HTTP_OK) return@runCatching null
+        json.decodeFromString<Release>(connection.inputStream.bufferedReader().use { it.readText() })
+    } finally {
+        connection.disconnect()
+    }
+}.getOrNull()
 
 /** True when [latest] is a higher x.y.z than [current]; suffixes like "-dev" are ignored. */
 fun isNewer(latest: String, current: String): Boolean {

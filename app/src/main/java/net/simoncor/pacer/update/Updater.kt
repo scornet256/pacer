@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import net.simoncor.pacer.ui.settings.USER_AGENT
 
 /** Where the in-app update is: idle, downloading (0..1), handed to Android, or failed. */
 sealed interface UpdateState {
@@ -98,6 +99,7 @@ object Updater {
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
+        connection.setRequestProperty("User-Agent", USER_AGENT)
         try {
             if (connection.responseCode !=
                 HttpURLConnection.HTTP_OK

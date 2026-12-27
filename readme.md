@@ -60,10 +60,12 @@ Runs are stored on the phone. Pacer has no account and sends nothing to a server
 [one of your own](docs/sync.md); Google's code scanner, which is part of the phone, then reads the QR code. If
 Android's own backup is on (system settings), Android also keeps a copy of your runs, routes included, and settings
 in your Google account. All other network traffic is for map tiles from [OpenFreeMap](https://openfreemap.org), a
-check for the latest release on this repo when you open Settings, and the weather of each run from
+check for the latest release when you open Settings, and the weather of each run from
 [Open-Meteo](https://open-meteo.com) (CC BY 4.0). That is asked for once per run, with the date and the place rounded to
 some 10 km, and can be turned off in Settings. Health Connect sharing, JSON export and the backup to a folder happen
 only when you turn them on; those files hold your routes.
+The check for a release, and the download of an update, go to GitHub, or to git.simoncor.net when GitHub does not
+answer. They see the address of your connection, and nothing about you or your phone.
 The debug log is off by default; when on, it stays on the phone until you share it.
 
 ## Build
