@@ -157,6 +157,7 @@ object ServerSync {
                 val known = app.server.codeFor(link.base)
                 val given = if (scan.phoneGives) known?.let(ProfileKey::of) ?: ProfileKey.new() else null
                 val isNew = given != null && known == null
+                val box = given?.let { boxed(lock, scan, it) }
                 val connected = app.server.current()?.let { it.base == link.base && !it.refused } == true
                 // Kept before the server hears of it, so that it is not lost with the answer.
                 if (connected && isNew) app.server.setCode(given.code, isNew = true)
@@ -166,7 +167,7 @@ object ServerSync {
                         scan.ticket,
                         code,
                         phoneName(app),
-                        box = given?.let { lock.give(scan.publicKey, it.code) },
+                        box = box,
                         proof = given?.proof,
                     ),
                 )
@@ -188,6 +189,12 @@ object ServerSync {
                 true
             }
         }
+
+    internal fun boxed(lock: LinkLock, scan: Scan, key: ProfileKey): String = try {
+        lock.give(scan.publicKey, key.code)
+    } catch (e: GeneralSecurityException) {
+        throw IOException("the browser has no usable public key", e)
+    }
 
     private fun taken(lock: LinkLock, scan: Scan, done: Confirmed): String = try {
         val code = lock.take(scan.publicKey, done.box ?: throw IOException("the browser gave no key"))
