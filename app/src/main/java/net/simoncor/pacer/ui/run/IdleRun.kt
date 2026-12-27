@@ -283,7 +283,7 @@ private fun PlanButton(plan: Schedule?, onClick: () -> Unit) {
             modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         ) {
             Text(
-                plan?.label ?: stringResource(R.string.schedule_free),
+                plan?.label ?: stringResource(R.string.free_run),
                 style = MaterialTheme.typography.titleMedium,
             )
             Spacer(Modifier.width(8.dp))
@@ -364,8 +364,8 @@ private fun PlanRing(plan: Schedule?, onStart: () -> Unit) {
 private fun PlanLegend(plan: Schedule) {
     val types = plan.blocks.map { it.type }.toSet()
     val extras = listOfNotNull(
-        stringResource(R.string.block_warmup).takeIf { BlockType.WARMUP in types },
-        stringResource(R.string.block_cooldown).takeIf { BlockType.COOLDOWN in types },
+        stringResource(R.string.label_warmup).takeIf { BlockType.WARMUP in types },
+        stringResource(R.string.label_cooldown).takeIf { BlockType.COOLDOWN in types },
     )
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         if (BlockType.RUN in types) LegendItem(blockColor(BlockType.RUN), stringResource(R.string.legend_running))
@@ -453,8 +453,8 @@ private fun PlanBar(plan: Schedule) {
 @Composable
 private fun scheduleSubtitle(s: Schedule): String {
     val extras = listOfNotNull(
-        s.warmupSeconds.takeIf { it > 0 }?.let { "${stringResource(R.string.block_warmup)} ${clock(it)}" },
-        s.cooldownSeconds.takeIf { it > 0 }?.let { "${stringResource(R.string.block_cooldown)} ${clock(it)}" },
+        s.warmupSeconds.takeIf { it > 0 }?.let { "${stringResource(R.string.label_warmup)} ${clock(it)}" },
+        s.cooldownSeconds.takeIf { it > 0 }?.let { "${stringResource(R.string.label_cooldown)} ${clock(it)}" },
     )
     return (listOf(stringResource(R.string.schedule_total, clock(s.totalSeconds))) + extras).joinToString(" · ")
 }

@@ -54,6 +54,11 @@ internal fun AppearanceCard(settings: Settings, save: Save) {
 @Composable
 internal fun UnitsCard(settings: Settings, save: Save) {
     Tile("localectl set-locale", stringResource(R.string.settings_units)) {
+        Text(
+            stringResource(R.string.settings_distance),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Choice(
             options = Units.entries,
             selected = settings.units,
@@ -95,6 +100,17 @@ internal fun UnitsCard(settings: Settings, save: Save) {
             onSelect = { save { setClock(it) } },
         )
         Text(
+            stringResource(R.string.settings_temperature),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Choice(
+            options = listOf(false, true),
+            selected = settings.fahrenheit,
+            label = { stringResource(if (it) R.string.temperature_f else R.string.temperature_c) },
+            onSelect = { save { setFahrenheit(it) } },
+        )
+        Text(
             stringResource(R.string.settings_date),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -112,17 +128,6 @@ internal fun UnitsCard(settings: Settings, save: Save) {
                 )
             },
             onSelect = { save { setDateOrder(it) } },
-        )
-        Text(
-            stringResource(R.string.settings_temperature),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Choice(
-            options = listOf(false, true),
-            selected = settings.fahrenheit,
-            label = { stringResource(if (it) R.string.temperature_f else R.string.temperature_c) },
-            onSelect = { save { setFahrenheit(it) } },
         )
     }
 }

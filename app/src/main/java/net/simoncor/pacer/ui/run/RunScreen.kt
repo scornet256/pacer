@@ -243,7 +243,7 @@ private fun LivePill(live: LiveRun) {
             )
             Spacer(Modifier.width(10.dp))
             Text(
-                live.schedule?.label ?: stringResource(R.string.schedule_free),
+                live.schedule?.label ?: stringResource(R.string.free_run),
                 style = MaterialTheme.typography.titleMedium,
             )
             SteadyText(
@@ -360,8 +360,8 @@ private fun ringText(live: LiveRun): Triple<String, String, String> {
                 when (position.block.type) {
                     BlockType.RUN -> R.string.legend_running
                     BlockType.WALK -> R.string.legend_walking
-                    BlockType.WARMUP -> R.string.block_warmup
-                    BlockType.COOLDOWN -> R.string.block_cooldown
+                    BlockType.WARMUP -> R.string.label_warmup
+                    BlockType.COOLDOWN -> R.string.label_cooldown
                 },
             ),
             Formatter.clock(position.remainingMs),

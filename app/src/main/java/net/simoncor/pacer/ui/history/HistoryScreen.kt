@@ -125,7 +125,7 @@ fun HistoryScreen(onOpenRun: (Long) -> Unit) {
                 ) {
                     Prompt("ls -l --group-by=month", path = "~/runs")
                     Text(
-                        stringResource(R.string.tab_history),
+                        stringResource(R.string.runs_title),
                         style = MaterialTheme.typography.headlineLarge,
                         modifier = Modifier.padding(top = 12.dp),
                     )
@@ -335,7 +335,7 @@ private fun RunListItem(
 ) {
     val colors = MaterialTheme.colorScheme
     val soft = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurfaceVariant)
-    val name = run.name ?: run.schedule ?: stringResource(R.string.schedule_free)
+    val name = run.name ?: run.schedule ?: stringResource(R.string.free_run)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

@@ -99,7 +99,7 @@ through the same code path.
 
 ## UX
 
-Navigation is a floating bottom bar with three tabs: **Run**, **History**, **Settings**. Edge-to-edge, predictive back,
+Navigation is a floating bottom bar with three tabs: **run**, **runs**, **settings**. Edge-to-edge, predictive back,
 light and dark.
 
 The app looks like the website: the same colours (noctalia and noctalia-light), fonts, line icons and tiles with a
@@ -113,7 +113,7 @@ command on top. It does not follow the colours of the wallpaper. The parts are i
 - During the run: the plan ring stays, now as progress (blocks done drawn full, the rest dimmed, a dot going round)
   with the current block counting down in the circle: blue running, amber walking, grey warm-up/cool-down. A free
   run fills the ring once per kilometre. Under it one strip: distance, pace now, steps/min. Take a break/Resume
-  and Stop (long-press so it isn't hit by accident). No map: the route is for afterwards, in History.
+  and Stop (long-press so it isn't hit by accident). No map: the route is for afterwards, in the runs.
 - The state is clear at a glance: running, on a break (manual), on a break (auto, with a hint "resumes when you
   run").
 
@@ -123,7 +123,7 @@ An ongoing notification shows elapsed time, distance and pace, refreshed every s
 buttons. On Android 16+ it is a Live Update chip in the status bar and on the lock screen. The run screen also
 has a "keep screen on" toggle.
 
-### History tab
+### Runs tab
 
 A list sorted newest first. Each item:
 
