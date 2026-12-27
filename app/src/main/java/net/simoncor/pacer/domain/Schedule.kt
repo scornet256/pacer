@@ -19,6 +19,12 @@ data class Schedule(
     val warmupSeconds: Int = 0,
     val cooldownSeconds: Int = 0,
 ) {
+    /** Whether it can be run: one from a file or a server can say anything. Wider than what the editor offers. */
+    val isUsable: Boolean
+        get() = repeats in 1..MAX_REPEATS &&
+            runSeconds in 1..MAX_SECONDS &&
+            listOf(walkSeconds, warmupSeconds, cooldownSeconds).all { it in 0..MAX_SECONDS }
+
     /** Made once: the clock asks for them twice a second. */
     val blocks: List<Block> by lazy {
         val list = mutableListOf<Block>()
@@ -57,6 +63,8 @@ data class Schedule(
         }
 
     companion object {
+        private const val MAX_REPEATS = 1000
+        private const val MAX_SECONDS = 86_400
         const val STARTER_DEFAULT = "starter-7x330"
 
         val starters = listOf(

@@ -160,7 +160,7 @@ object RunImport {
             },
             isDemo = doc.demo,
             schedule = doc.schedule,
-            plan = doc.plan,
+            plan = doc.plan?.takeIf { it.isUsable },
             barometer = doc.barometer,
             weather = doc.weather,
             name = RunRepository.cleanName(doc.name),

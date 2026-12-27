@@ -89,6 +89,7 @@ class SettingsRepository(private val context: Context) {
 
     private fun Preferences.schedules(): List<Schedule> =
         this[schedulesKey]?.let { runCatching { PacerJson.decodeFromString<List<Schedule>>(it) }.getOrNull() }
+            ?.filter { it.isUsable }
             ?: Schedule.starters
 
     suspend fun selectSchedule(id: String?) = context.dataStore.edit { it[selectedKey] = id ?: "" }
@@ -116,10 +117,11 @@ class SettingsRepository(private val context: Context) {
 
     /** Takes over schedules from the server; one that is already here stays as it is. */
     suspend fun addSchedules(schedules: List<Schedule>) = context.dataStore.edit {
-        if (schedules.isEmpty()) return@edit
+        val usable = schedules.filter { s -> s.isUsable }.distinctBy { s -> s.id }
+        if (usable.isEmpty()) return@edit
         val own = if (it[schedulesKey] == null) emptyList() else it.schedules()
         val ids = own.map { s -> s.id }.toSet()
-        it[schedulesKey] = PacerJson.encodeToString(own + schedules.filter { s -> s.id !in ids })
+        it[schedulesKey] = PacerJson.encodeToString(own + usable.filter { s -> s.id !in ids })
     }
 
     suspend fun setClock(value: ClockFormat) = context.dataStore.edit { it[clock] = value.name }
