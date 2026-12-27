@@ -11,6 +11,7 @@ import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import net.simoncor.pacer.sync.LimitedStream
 
 internal const val PREFIX = "pacer/v1"
 
@@ -27,12 +28,17 @@ internal class Sealer(private val key: ByteArray) {
     private val random = SecureRandom()
 
     /** Compresses and seals [text]. It only opens again as the same [kind] of the same [run]. */
-    fun seal(kind: String, run: String, text: String): ByteArray {
+    fun seal(kind: String, run: String, text: String): ByteArray = sealed(kind, run, pack(text))
+
+    internal fun sealed(kind: String, run: String, packed: ByteArray): ByteArray {
         val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
-        return byteArrayOf(VERSION) + nonce + cipher(Cipher.ENCRYPT_MODE, nonce, kind, run).doFinal(pack(text))
+        return byteArrayOf(VERSION) + nonce + cipher(Cipher.ENCRYPT_MODE, nonce, kind, run).doFinal(packed)
     }
 
-    /** Throws [GeneralSecurityException] for a box of another key, run or kind, or one that was changed. */
+    /**
+     * Throws [GeneralSecurityException] for a box of another key, run or kind, or one that was changed, and an
+     * [java.io.IOException] for one that does not unpack, or to more than fits.
+     */
     fun open(kind: String, run: String, box: ByteArray): String {
         if (box.size <= 1 + NONCE_BYTES || box[0] != VERSION) throw GeneralSecurityException("not a box of version 1")
         val nonce = box.copyOfRange(1, 1 + NONCE_BYTES)
@@ -54,9 +60,10 @@ internal class Sealer(private val key: ByteArray) {
     }
 
     private fun unpack(packed: ByteArray): String {
-        val length = ByteBuffer.wrap(packed).getInt()
+        val length = if (packed.size < 4) -1 else ByteBuffer.wrap(packed).getInt()
         if (length !in 0..packed.size - 4) throw GeneralSecurityException("cut off")
-        return GZIPInputStream(ByteArrayInputStream(packed, 4, length)).use { it.readBytes().decodeToString() }
+        val unzipped = LimitedStream(GZIPInputStream(ByteArrayInputStream(packed, 4, length)))
+        return unzipped.use { it.readBytes().decodeToString() }
     }
 
     private fun cipher(mode: Int, nonce: ByteArray, kind: String, run: String) =

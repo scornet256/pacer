@@ -202,7 +202,7 @@ object ServerSync {
         throw IOException("the browser has no usable public key", e)
     }
 
-    private fun taken(lock: LinkLock, scan: Scan, done: Confirmed): String = try {
+    internal fun taken(lock: LinkLock, scan: Scan, done: Confirmed): String = try {
         val code = lock.take(scan.publicKey, done.box ?: throw IOException("the browser gave no key"))
         ProfileKey.of(code)?.code ?: throw IOException("the browser gave something else than a key")
     } catch (e: GeneralSecurityException) {

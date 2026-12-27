@@ -1,6 +1,9 @@
 package net.simoncor.pacer
 
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.math.BigInteger
+import java.nio.ByteBuffer
 import java.security.AlgorithmParameters
 import java.security.GeneralSecurityException
 import java.security.KeyFactory
@@ -11,10 +14,14 @@ import java.security.spec.ECPoint
 import java.security.spec.ECPrivateKeySpec
 import java.security.spec.ECPublicKeySpec
 import java.util.Base64
+import java.util.zip.GZIPOutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.simoncor.pacer.seal.LinkLock
 import net.simoncor.pacer.seal.ProfileKey
+import net.simoncor.pacer.sync.Confirmed
+import net.simoncor.pacer.sync.Scan
+import net.simoncor.pacer.sync.ServerSync
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -73,5 +80,29 @@ class LinkLockTest {
         listOf(example.phone.publicKey, "", "!", offCurve).forEach {
             assertThrows(it, GeneralSecurityException::class.java) { lock.take(it, example.box) }
         }
+    }
+
+    /** A server that shows its own QR code knows the secret in it, so it can make a box that opens. */
+    @Test
+    fun aBoxThatOpensWithoutACodeInIt() {
+        val lock = LinkLock(example.secret, pair(example.phone))
+        val scan = Scan(ticket = "T", kind = "login", gives = "browser", publicKey = example.browser.publicKey)
+        val bomb = ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { zip -> repeat(64) { zip.write(ByteArray(1 shl 20)) } }
+        }.toByteArray()
+        listOf(
+            ByteArray(0),
+            ByteArray(3),
+            ByteArray(4),
+            byteArrayOf(-1, -1, -1, -1),
+            ByteBuffer.allocate(20).putInt(16).array(),
+            ByteBuffer.allocate(4 + bomb.size).putInt(bomb.size).put(bomb).array(),
+        ).forEach { inside ->
+            val sealed = lock.with(example.browser.publicKey).sealed("key", "link", inside)
+            val box = Base64.getEncoder().encodeToString(sealed)
+            assertThrows(IOException::class.java) { ServerSync.taken(lock, scan, Confirmed(box = box)) }
+        }
+        val good = lock.give(example.browser.publicKey, example.code)
+        assertEquals(example.code, ServerSync.taken(lock, scan, Confirmed(box = good)))
     }
 }

@@ -26,10 +26,13 @@ class LinkLock(secret: String, private val pair: KeyPair = newPair()) {
     fun give(browserKey: String, code: String): String =
         Base64.getEncoder().encodeToString(with(browserKey).seal(KIND, LINK, code))
 
-    /** Throws [GeneralSecurityException] for a box that is not from the browser that showed the QR code. */
+    /**
+     * Throws [GeneralSecurityException] for a box that is not from the browser that showed the QR code, and an
+     * [java.io.IOException] for one that does not unpack.
+     */
     fun take(browserKey: String, box: String): String = with(browserKey).open(KIND, LINK, bytes(box))
 
-    private fun with(browserKey: String): Sealer {
+    internal fun with(browserKey: String): Sealer {
         val theirs = bytes(browserKey)
         if (theirs.size != 1 + 2 * COORDINATE || theirs[0] != UNCOMPRESSED) {
             throw GeneralSecurityException("not a public key")
