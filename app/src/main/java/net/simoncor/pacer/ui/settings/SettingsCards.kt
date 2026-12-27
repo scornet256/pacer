@@ -1,22 +1,12 @@
 package net.simoncor.pacer.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +22,9 @@ import net.simoncor.pacer.settings.Settings
 import net.simoncor.pacer.settings.SettingsRepository
 import net.simoncor.pacer.settings.ThemeMode
 import net.simoncor.pacer.settings.phoneDateOrder
+import net.simoncor.pacer.ui.common.Choice
+import net.simoncor.pacer.ui.common.Tile
+import net.simoncor.pacer.ui.common.TileButton
 
 /** Runs a change to the settings. */
 internal typealias Save = (suspend SettingsRepository.() -> Unit) -> Unit
@@ -39,7 +32,7 @@ internal typealias Save = (suspend SettingsRepository.() -> Unit) -> Unit
 /** Theme. */
 @Composable
 internal fun AppearanceCard(settings: Settings, save: Save) {
-    SettingsCard(stringResource(R.string.settings_appearance)) {
+    Tile("darkman toggle", stringResource(R.string.settings_appearance)) {
         Choice(
             options = ThemeMode.entries,
             selected = settings.theme,
@@ -60,7 +53,7 @@ internal fun AppearanceCard(settings: Settings, save: Save) {
 /** Units, pace or speed, and the clock. */
 @Composable
 internal fun UnitsCard(settings: Settings, save: Save) {
-    SettingsCard(stringResource(R.string.settings_units)) {
+    Tile("localectl set-locale", stringResource(R.string.settings_units)) {
         Choice(
             options = Units.entries,
             selected = settings.units,
@@ -137,7 +130,7 @@ internal fun UnitsCard(settings: Settings, save: Save) {
 /** Breaks, stretches and alarms. */
 @Composable
 internal fun RunningCard(settings: Settings, save: Save, onShowStretches: () -> Unit) {
-    SettingsCard(stringResource(R.string.settings_running)) {
+    Tile("systemctl edit run", stringResource(R.string.settings_running)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.auto_breaks), style = MaterialTheme.typography.bodyLarge)
@@ -176,7 +169,7 @@ internal fun RunningCard(settings: Settings, save: Save, onShowStretches: () -> 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onShowStretches) { Text(stringResource(R.string.stretch_preview)) }
+        TileButton(stringResource(R.string.stretch_preview), onShowStretches)
         Text(
             stringResource(R.string.settings_alarms),
             style = MaterialTheme.typography.labelLarge,
@@ -196,33 +189,5 @@ internal fun RunningCard(settings: Settings, save: Save, onShowStretches: () -> 
             },
             onSelect = { save { setAlarms(it) } },
         )
-    }
-}
-
-@Composable
-internal fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
-    }
-}
-
-@Composable
-internal fun <T> Choice(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-            ) {
-                Text(label(option))
-            }
-        }
     }
 }

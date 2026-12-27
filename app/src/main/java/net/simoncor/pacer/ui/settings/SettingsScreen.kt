@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -54,6 +54,9 @@ import net.simoncor.pacer.stretch.StretchPager
 import net.simoncor.pacer.sync.Backup
 import net.simoncor.pacer.tracking.DebugTrace
 import net.simoncor.pacer.ui.FloatingBarClearance
+import net.simoncor.pacer.ui.common.Tile
+import net.simoncor.pacer.ui.common.TileButton
+import net.simoncor.pacer.ui.common.TileGap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,54 +127,52 @@ fun SettingsScreen() {
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 24.dp, bottom = FloatingBarClearance),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = TileGap)
+                .padding(top = TileGap, bottom = FloatingBarClearance),
+            verticalArrangement = Arrangement.spacedBy(TileGap),
         ) {
-            Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium)
-
             AppearanceCard(settings, save)
 
             UnitsCard(settings, save)
 
             RunningCard(settings, save, onShowStretches = { showStretches = true })
 
-            SettingsCard(stringResource(R.string.settings_permissions)) {
+            Tile("sudo -l", stringResource(R.string.settings_permissions)) {
                 PermissionRows(refreshes)
             }
 
-            SettingsCard(stringResource(R.string.sensors_title)) {
+            Tile("sensors", stringResource(R.string.sensors_title)) {
                 SensorRows(sensors)
             }
 
-            SettingsCard(stringResource(R.string.settings_backup)) {
+            Tile("tar czf backup.tgz data.json", stringResource(R.string.settings_backup)) {
                 ServerRows(backupBusy)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 BackupRows(backupBusy)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
                     stringResource(R.string.backup_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilledTonalButton(
+                    TileButton(
+                        stringResource(R.string.backup_export),
                         enabled = !backupBusy,
                         modifier = Modifier.weight(1f),
                         onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") },
-                    ) {
-                        Text(stringResource(R.string.backup_export))
-                    }
+                    )
                     // Mail and chat apps often save attachments without the JSON type.
-                    FilledTonalButton(
+                    TileButton(
+                        stringResource(R.string.backup_import),
                         enabled = !backupBusy,
                         modifier = Modifier.weight(1f),
                         onClick = { importer.launch(arrayOf("application/json", "*/*")) },
-                    ) {
-                        Text(stringResource(R.string.backup_import))
-                    }
+                    )
                 }
             }
 
-            SettingsCard(stringResource(R.string.settings_health)) {
+            Tile("git push health", stringResource(R.string.settings_health)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.health_connect), style = MaterialTheme.typography.bodyLarge)
@@ -209,7 +210,7 @@ fun SettingsScreen() {
                 }
             }
 
-            SettingsCard(stringResource(R.string.settings_debug)) {
+            Tile("journalctl -u pacer", stringResource(R.string.settings_debug)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.debug_log), style = MaterialTheme.typography.bodyLarge)
@@ -234,12 +235,14 @@ fun SettingsScreen() {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FilledTonalButton(enabled = debugLogs > 0, onClick = { scope.launch { shareDebugLog(context) } }) {
-                    Text(stringResource(R.string.debug_share))
-                }
+                TileButton(
+                    stringResource(R.string.debug_share),
+                    enabled = debugLogs > 0,
+                    onClick = { scope.launch { shareDebugLog(context) } },
+                )
             }
 
-            SettingsCard(stringResource(R.string.settings_demo)) {
+            Tile("head /dev/urandom", stringResource(R.string.settings_demo)) {
                 Text(
                     if (demoCount > 0) {
                         pluralStringResource(R.plurals.demo_present, demoCount, demoCount)
@@ -249,15 +252,15 @@ fun SettingsScreen() {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FilledTonalButton(
+                TileButton(
+                    stringResource(if (demoCount > 0) R.string.demo_remove else R.string.demo_add),
                     enabled = !demoBusy,
+                    danger = demoCount > 0,
                     onClick = { app.setDemoRuns(present = demoCount == 0) },
-                ) {
-                    Text(stringResource(if (demoCount > 0) R.string.demo_remove else R.string.demo_add))
-                }
+                )
             }
 
-            SettingsCard(stringResource(R.string.settings_about)) {
+            Tile("pacer --version", stringResource(R.string.settings_about)) {
                 AppVersion(latest, checked)
                 Credits()
             }

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -17,11 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,8 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -49,7 +45,7 @@ import net.simoncor.pacer.sensors.SensorCheck
  */
 @Composable
 internal fun StatusRow(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     ok: Boolean,
     name: String,
     status: String,
@@ -65,13 +61,13 @@ internal fun StatusRow(
             .padding(vertical = 8.dp),
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(icon),
             contentDescription = null,
             modifier = Modifier.size(20.dp),
             tint = when {
                 color != null -> color
                 attention -> MaterialTheme.colorScheme.error
-                ok -> MaterialTheme.colorScheme.primary
+                ok -> MaterialTheme.colorScheme.tertiary
                 else -> MaterialTheme.colorScheme.outline
             },
         )
@@ -85,7 +81,7 @@ internal fun StatusRow(
         if (attention) {
             Spacer(Modifier.size(8.dp))
             Icon(
-                Icons.AutoMirrored.Rounded.OpenInNew,
+                painterResource(R.drawable.ic_line_link),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
                 tint = color ?: MaterialTheme.colorScheme.error,
@@ -100,7 +96,7 @@ fun SensorRows(sensors: List<SensorCheck>) {
     Column {
         sensors.sortedBy { it.name.lowercase() }.forEach {
             StatusRow(
-                icon = if (it.present) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircleOutline,
+                icon = if (it.present) R.drawable.ic_line_check else R.drawable.ic_line_missing,
                 ok = it.present,
                 name = it.name,
                 status = stringResource(if (it.present) R.string.sensor_present else R.string.sensor_missing),
@@ -157,7 +153,7 @@ fun PermissionRows(refreshes: Int = 0) {
     Column {
         list.sortedBy { names.getValue(it).lowercase() }.forEach { check ->
             StatusRow(
-                icon = if (check.ok) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                icon = if (check.ok) R.drawable.ic_line_check else R.drawable.ic_line_warning,
                 ok = check.ok,
                 name = names.getValue(check),
                 status = stringResource(if (check.ok) check.okText else check.badText),
@@ -179,7 +175,7 @@ fun PermissionRows(refreshes: Int = 0) {
         ) {
             Text(stringResource(R.string.open_app_settings))
             Spacer(Modifier.size(8.dp))
-            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(painterResource(R.drawable.ic_line_link), contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }

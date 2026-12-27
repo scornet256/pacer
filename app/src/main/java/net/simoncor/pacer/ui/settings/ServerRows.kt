@@ -7,10 +7,8 @@ import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -49,6 +46,7 @@ import net.simoncor.pacer.sync.ServerJob
 import net.simoncor.pacer.sync.ServerLinking
 import net.simoncor.pacer.sync.ServerSync
 import net.simoncor.pacer.ui.LocalFormatter
+import net.simoncor.pacer.ui.common.TileButton
 import net.simoncor.pacer.ui.mayUseLocalNetwork
 import net.simoncor.pacer.ui.rememberLocalNetwork
 
@@ -116,7 +114,7 @@ internal fun ServerRows(busy: Boolean) {
                 MaterialTheme.colorScheme.error
             },
         )
-        FilledTonalButton(onClick = scan) { Text(stringResource(R.string.server_scan)) }
+        TileButton(stringResource(R.string.server_scan), scan, primary = true)
         return
     }
     Paired(server, busy, app, scan)
@@ -154,12 +152,13 @@ private fun Paired(server: Server, busy: Boolean, app: PacerApplication, onScan:
             }) { Text(stringResource(R.string.open_app_settings)) }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledTonalButton(enabled = !busy, modifier = Modifier.weight(1f), onClick = { Backup.sync(app) }) {
-                Text(stringResource(R.string.server_sync_now))
-            }
-            FilledTonalButton(
+            TileButton(stringResource(R.string.server_sync_now), {
+                Backup.sync(app)
+            }, Modifier.weight(1f), enabled = !busy)
+            TileButton(
+                stringResource(R.string.server_restore),
                 enabled = !busy,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -177,17 +176,17 @@ private fun Paired(server: Server, busy: Boolean, app: PacerApplication, onScan:
                         }
                     }
                 },
-            ) { Text(stringResource(R.string.server_restore)) }
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledTonalButton(
+            TileButton(stringResource(R.string.server_login), onScan, Modifier.weight(1f))
+            TileButton(
+                stringResource(R.string.server_disconnect),
+                enabled = !busy,
+                danger = true,
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                onClick = onScan,
-            ) { Text(stringResource(R.string.server_login), textAlign = TextAlign.Center) }
-            TextButton(enabled = !busy, modifier = Modifier.weight(1f), onClick = { disconnecting = true }) {
-                Text(stringResource(R.string.server_disconnect))
-            }
+                onClick = { disconnecting = true },
+            )
         }
     }
 

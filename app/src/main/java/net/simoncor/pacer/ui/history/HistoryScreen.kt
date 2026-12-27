@@ -1,34 +1,31 @@
 package net.simoncor.pacer.ui.history
 
+import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -39,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -68,7 +67,13 @@ import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.ui.FloatingBarClearance
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.common.EmptyState
+import net.simoncor.pacer.ui.common.Prompt
+import net.simoncor.pacer.ui.common.Tag
+import net.simoncor.pacer.ui.common.TileGap
+import net.simoncor.pacer.ui.common.TilePadding
 import net.simoncor.pacer.ui.common.currentLocale
+import net.simoncor.pacer.ui.common.tilePart
+import net.simoncor.pacer.ui.theme.LocalAccents
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,48 +120,65 @@ fun HistoryScreen(onOpenRun: (Long) -> Unit) {
                 onSelectAll = { selected = runs.map { it.id } },
                 onDelete = { pendingDelete = selected },
             )
-        } else {
-            Text(
-                stringResource(R.string.tab_history),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier
-                    .heightIn(min = 56.dp)
-                    .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
-            )
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = FloatingBarClearance),
+            contentPadding = PaddingValues(top = TileGap, bottom = FloatingBarClearance),
         ) {
+            item(key = "title") {
+                Column(
+                    Modifier
+                        .tilePart(first = true)
+                        .fillMaxWidth()
+                        .padding(TilePadding),
+                ) {
+                    Prompt("ls -l --group-by=month", path = "~/runs")
+                    Text(
+                        stringResource(R.string.tab_history),
+                        style = MaterialTheme.typography.headlineLarge,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
             byMonth.forEach { (month, monthRuns) ->
                 item(key = "month-$month") {
-                    MonthHeader(month, monthRuns, format)
+                    MonthHeader(month, monthRuns, format, Modifier.tilePart())
                 }
                 items(monthRuns, key = { it.id }) { run ->
                     val isSelected = run.id in selected
-                    SwipeToDelete(
-                        enabled = !selecting,
-                        confirming = pendingDelete == listOf(run.id),
-                        onSwiped = { pendingDelete = listOf(run.id) },
-                    ) {
-                        RunListItem(
-                            run = run,
-                            format = format,
-                            selected = isSelected,
-                            onClick = {
-                                when {
-                                    !selecting -> onOpenRun(run.id)
-                                    isSelected -> selected = selected - run.id
-                                    else -> selected = selected + run.id
-                                }
-                            },
-                            onLongClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (!isSelected) selected = selected + run.id
-                            },
-                        )
+                    Box(Modifier.tilePart()) {
+                        SwipeToDelete(
+                            enabled = !selecting,
+                            confirming = pendingDelete == listOf(run.id),
+                            onSwiped = { pendingDelete = listOf(run.id) },
+                        ) {
+                            RunListItem(
+                                run = run,
+                                format = format,
+                                selected = isSelected,
+                                onClick = {
+                                    when {
+                                        !selecting -> onOpenRun(run.id)
+                                        isSelected -> selected = selected - run.id
+                                        else -> selected = selected + run.id
+                                    }
+                                },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if (!isSelected) selected = selected + run.id
+                                },
+                            )
+                        }
                     }
                 }
+            }
+            item(key = "end") {
+                Spacer(
+                    Modifier
+                        .tilePart(last = true)
+                        .fillMaxWidth()
+                        .height(TilePadding),
+                )
             }
         }
     }
@@ -193,7 +215,10 @@ private fun SelectionBar(count: Int, onClose: () -> Unit, onSelectAll: () -> Uni
             .padding(start = 8.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
     ) {
         IconButton(onClick = onClose) {
-            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.history_close_selection))
+            Icon(
+                painterResource(R.drawable.ic_line_close),
+                contentDescription = stringResource(R.string.history_close_selection),
+            )
         }
         Text(
             pluralStringResource(R.plurals.history_selected, count, count),
@@ -203,7 +228,7 @@ private fun SelectionBar(count: Int, onClose: () -> Unit, onSelectAll: () -> Uni
         TextButton(onClick = onSelectAll) { Text(stringResource(R.string.history_select_all)) }
         IconButton(onClick = onDelete) {
             Icon(
-                Icons.Rounded.Delete,
+                painterResource(R.drawable.ic_line_trash),
                 contentDescription = stringResource(R.string.history_delete),
                 tint = MaterialTheme.colorScheme.error,
             )
@@ -237,7 +262,7 @@ private fun SwipeToDelete(
     SwipeToDismissBox(
         state = state,
         gesturesEnabled = enabled,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+        modifier = Modifier.padding(horizontal = 6.dp),
         backgroundContent = {
             val direction = state.dismissDirection
             Box(
@@ -248,7 +273,7 @@ private fun SwipeToDelete(
                 },
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(
                         if (direction == SwipeToDismissBoxValue.Settled) {
                             Color.Transparent
@@ -260,7 +285,7 @@ private fun SwipeToDelete(
             ) {
                 if (direction != SwipeToDismissBoxValue.Settled) {
                     Icon(
-                        Icons.Rounded.Delete,
+                        painterResource(R.drawable.ic_line_trash),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onErrorContainer,
                     )
@@ -271,23 +296,29 @@ private fun SwipeToDelete(
 }
 
 @Composable
-private fun MonthHeader(month: String, runs: List<RunEntity>, format: Formatter) {
-    Row(
-        modifier = Modifier
+private fun MonthHeader(month: String, runs: List<RunEntity>, format: Formatter, modifier: Modifier) {
+    Column(
+        modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
+            .padding(start = TilePadding, end = TilePadding, top = 16.dp, bottom = 6.dp),
     ) {
-        Text(
-            month.replaceFirstChar { it.titlecase(currentLocale()) },
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            format.distance(runs.sumOf { it.totalDistanceM }),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(Modifier.padding(bottom = 8.dp)) {
+            Text(
+                month.replaceFirstChar { it.titlecase(currentLocale()) },
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier
+                    .weight(1f)
+                    .alignByBaseline(),
+            )
+            Text(
+                pluralStringResource(R.plurals.history_month, runs.size, runs.size) + " · " +
+                    format.distance(runs.sumOf { it.totalDistanceM }),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -299,90 +330,77 @@ private fun RunListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val locale = currentLocale()
-    ListItem(
+    val colors = MaterialTheme.colorScheme
+    val soft = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurfaceVariant)
+    val name = run.name ?: run.schedule ?: stringResource(R.string.schedule_free)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        colors = ListItemDefaults.colors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-        ),
-        leadingContent = {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (selected) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.DirectionsRun,
-                    contentDescription = null,
-                    tint = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    },
-                )
-            }
-        },
-        supportingContent = {
-            Column {
-                Row {
-                    Text(
-                        Formatter.clock(run.durationMs),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        "  ·  ",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        format.distance(run.totalDistanceM),
-                        color = MaterialTheme.colorScheme.tertiary,
-                        fontWeight = FontWeight.Medium,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Row {
-                    CountryFlag(run.country)
-                    Text(
-                        run.name ?: run.schedule ?: stringResource(R.string.schedule_free),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        },
-        trailingContent = if (run.isDemo) {
-            {
-                Text(
-                    stringResource(R.string.demo_badge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-        } else {
-            null
-        },
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .background(if (selected) colors.surfaceContainerHighest else colors.surfaceContainer)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
-        Text(format.fullDate(run.startTime).replaceFirstChar { it.titlecase(locale) })
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)) {
+            if (selected) {
+                Icon(painterResource(R.drawable.ic_line_check), contentDescription = null, tint = colors.primary)
+            } else {
+                // Green for a free run and blue for a schedule, as on the website.
+                rememberSketch(run.id)?.let {
+                    RouteSketch(
+                        it,
+                        if (run.schedule == null) colors.tertiary else colors.primary,
+                        Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CountryFlag(run.country)
+                Text(
+                    format.shortDate(run.startTime),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(format.timeOfDay(run.startTime), style = soft, modifier = Modifier.padding(horizontal = 8.dp))
+                if (run.isDemo) Tag(stringResource(R.string.demo_badge), LocalAccents.current.warning)
+            }
+            Row {
+                Text(
+                    format.distance(run.totalDistanceM),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.alignByBaseline(),
+                )
+                Text(
+                    "  ·  " + Formatter.clock(run.durationMs) + "  ·  " +
+                        format.pace(run.runDistanceM, run.movingTimeMs),
+                    style = soft,
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
+                )
+            }
+            Text(name, style = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
+
+/** A route never changes, so it is read once. */
+@Composable
+private fun rememberSketch(id: Long): Outline? {
+    val app = LocalContext.current.applicationContext as PacerApplication
+    return produceState(sketches[id], id) {
+        if (value == null) value = Outline.ofRoute(app.runs.sketch(id))?.also { sketches.put(id, it) }
+    }.value
+}
+
+private val sketches = LruCache<Long, Outline>(500)
 
 private const val SPRING_BACK_MS = 300L

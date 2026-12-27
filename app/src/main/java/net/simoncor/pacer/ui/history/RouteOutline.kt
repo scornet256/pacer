@@ -1,11 +1,15 @@
 package net.simoncor.pacer.ui.history
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -35,21 +39,43 @@ class Outline private constructor(
         private const val MAX_POINTS = 300
 
         /** Null with nothing to draw. */
-        fun of(points: List<TrackPoint>): Outline? {
+        fun of(points: List<TrackPoint>): Outline? = ofRoute(points.map { it.position })
+
+        fun ofRoute(points: List<LatLon>): Outline? {
             if (points.size < 2) return null
-            val west = points.minOf { it.position.lon }
-            val north = points.maxOf { it.position.lat }
+            val west = points.minOf { it.lon }
+            val north = points.maxOf { it.lat }
             // A degree of longitude is shorter the further you are from the equator.
             val squeeze = cos(Math.toRadians(north))
-            val width = (points.maxOf { it.position.lon } - west) * squeeze
-            val height = north - points.minOf { it.position.lat }
+            val width = (points.maxOf { it.lon } - west) * squeeze
+            val height = north - points.minOf { it.lat }
             val size = maxOf(width, height)
             if (size <= 0.0) return null
             val shift = Offset(((1 - width / size) / 2).toFloat(), ((1 - height / size) / 2).toFloat())
             val step = (points.size / MAX_POINTS).coerceAtLeast(1)
-            val track = (points.indices step step).map { points[it].position } + points.last().position
+            val track = (points.indices step step).map { points[it] } + points.last()
             return Outline(west, north, squeeze, size, shift, track)
         }
+    }
+}
+
+/** The route as a small picture in a list. */
+@Composable
+fun RouteSketch(outline: Outline, color: Color, modifier: Modifier = Modifier) {
+    Spacer(
+        modifier.padding(2.dp).drawWithCache {
+            val path = outline.path(size)
+            val stroke = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            onDrawBehind { drawPath(path, color, style = stroke) }
+        },
+    )
+}
+
+private fun Outline.path(size: Size) = Path().also { path ->
+    line.forEachIndexed { i, p ->
+        val x = p.x * size.width
+        val y = p.y * size.height
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
 }
 
@@ -60,16 +86,7 @@ fun RouteOutline(outline: Outline, mark: () -> LatLon?, modifier: Modifier = Mod
     val dot = MaterialTheme.colorScheme.onSurface
     val ring = MaterialTheme.colorScheme.surfaceContainer
     Canvas(modifier.padding(6.dp)) {
-        val path = Path()
-        outline.line.forEachIndexed { i, p ->
-            if (i ==
-                0
-            ) {
-                path.moveTo(p.x * size.width, p.y * size.height)
-            } else {
-                path.lineTo(p.x * size.width, p.y * size.height)
-            }
-        }
+        val path = outline.path(size)
         drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         mark()?.let {
             val at = outline.place(it)

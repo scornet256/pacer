@@ -117,6 +117,8 @@ class RunRepository(private val dao: RunDao) {
     /** Oldest first; an export reads the runs one by one. */
     suspend fun ids(): List<Long> = dao.ids()
 
+    suspend fun sketch(id: Long) = dao.sketch(id)
+
     /** The same without the demo runs. */
     suspend fun ownIds(): List<Long> = dao.ownIds()
 

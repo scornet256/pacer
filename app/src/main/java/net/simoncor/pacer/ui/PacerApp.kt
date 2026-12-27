@@ -1,6 +1,7 @@
 package net.simoncor.pacer.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -13,10 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -28,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.simoncor.pacer.R
@@ -38,10 +34,10 @@ import net.simoncor.pacer.ui.history.RunDetailScreen
 import net.simoncor.pacer.ui.run.RunScreen
 import net.simoncor.pacer.ui.settings.SettingsScreen
 
-enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
-    RUN(R.string.tab_run, Icons.AutoMirrored.Rounded.DirectionsRun),
-    HISTORY(R.string.tab_history, Icons.Rounded.History),
-    SETTINGS(R.string.tab_settings, Icons.Rounded.Settings),
+enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
+    RUN(R.string.tab_run, R.drawable.ic_line_run),
+    HISTORY(R.string.tab_history, R.drawable.ic_line_history),
+    SETTINGS(R.string.tab_settings, R.drawable.ic_line_settings),
 }
 
 // Room the floating bar takes at the bottom, above the system navigation bar, so content can scroll clear of it.

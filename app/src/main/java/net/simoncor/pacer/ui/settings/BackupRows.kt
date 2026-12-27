@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -45,6 +44,8 @@ import net.simoncor.pacer.sync.FolderBackup
 import net.simoncor.pacer.sync.PickedFolder
 import net.simoncor.pacer.sync.text
 import net.simoncor.pacer.ui.LocalFormatter
+import net.simoncor.pacer.ui.common.Choice
+import net.simoncor.pacer.ui.common.TileButton
 
 /** The automatic backup to a folder: on or off, where to, and how much of it stays. */
 @Composable
@@ -199,12 +200,10 @@ private fun Details(state: AutoBackup, folder: String, busy: Boolean, app: Pacer
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        FilledTonalButton(enabled = !busy, modifier = Modifier.weight(1f), onClick = { Backup.toFolder(app) }) {
-            Text(stringResource(R.string.auto_backup_now))
-        }
-        FilledTonalButton(enabled = !busy, modifier = Modifier.weight(1f), onClick = onPick) {
-            Text(stringResource(R.string.auto_backup_change))
-        }
+        TileButton(stringResource(R.string.auto_backup_now), {
+            Backup.toFolder(app)
+        }, Modifier.weight(1f), enabled = !busy)
+        TileButton(stringResource(R.string.auto_backup_change), onPick, Modifier.weight(1f), enabled = !busy)
     }
 
     fewer?.let { (choice, count) ->

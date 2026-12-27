@@ -6,6 +6,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,18 +27,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
-// Pill-shaped bar floating above the content; the selected tab grows to show its label.
+// Bar floating above the content; the selected tab grows to show its label.
 @Composable
 fun FloatingTabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 3.dp,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 6.dp,
     ) {
         Row(
@@ -59,18 +60,18 @@ private fun TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
     val background by animateColorAsState(
-        if (selected) colors.secondaryContainer else colors.surfaceContainerHigh,
+        if (selected) colors.primary else colors.surfaceContainer,
         label = "tabBackground",
     )
     val content by animateColorAsState(
-        if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        if (selected) colors.onPrimary else colors.onSurfaceVariant,
         label = "tabContent",
     )
     val label = stringResource(tab.label)
 
     Row(
         modifier = Modifier
-            .clip(CircleShape)
+            .clip(MaterialTheme.shapes.small)
             .background(background)
             .selectable(selected = selected, role = Role.Tab) {
                 if (!selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -80,7 +81,7 @@ private fun TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(imageVector = tab.icon, contentDescription = label, tint = content)
+        Icon(painterResource(tab.icon), contentDescription = label, tint = content)
         AnimatedVisibility(
             visible = selected,
             enter = fadeIn() + expandHorizontally(),

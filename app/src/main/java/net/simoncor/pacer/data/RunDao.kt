@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import net.simoncor.pacer.domain.LatLon
 
 /** What can change about a run that is in a backup; its track cannot. */
 data class RunMark(val uuid: String, val name: String?, val namedAt: Long?, val weather: String?)
@@ -25,6 +26,13 @@ interface RunDao {
 
     @Query("SELECT * FROM track_points WHERE runId = :runId ORDER BY time")
     suspend fun points(runId: Long): List<TrackPointEntity>
+
+    /** The route in some 150 steps, enough to draw it small. */
+    @Query(
+        "SELECT lat, lon FROM track_points WHERE runId = :runId AND " +
+            "id % MAX(1, (SELECT COUNT(*) FROM track_points WHERE runId = :runId) / 150) = 0 ORDER BY time",
+    )
+    suspend fun sketch(runId: Long): List<LatLon>
 
     @Query("SELECT * FROM segments WHERE runId = :runId ORDER BY segmentIndex")
     suspend fun segments(runId: Long): List<SegmentEntity>

@@ -7,12 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -25,9 +20,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -36,6 +30,7 @@ import net.simoncor.pacer.BuildConfig
 import net.simoncor.pacer.R
 import net.simoncor.pacer.settings.Settings
 import net.simoncor.pacer.tracking.Tracking
+import net.simoncor.pacer.ui.theme.LocalAccents
 import net.simoncor.pacer.update.Reason
 import net.simoncor.pacer.update.UpdateState
 import net.simoncor.pacer.update.Updater
@@ -49,40 +44,37 @@ internal fun AppVersion(latest: Release?, checked: Boolean) {
     val level = release?.let { updateLevel(it.version, BuildConfig.VERSION_NAME) }
     fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
 
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     when {
         !checked -> StatusRow(
-            icon = Icons.Rounded.Refresh,
+            icon = R.drawable.ic_line_refresh,
             ok = false,
             name = current,
             status = stringResource(R.string.update_checking),
         )
         // Offline or server down: say so quietly, like a missing sensor.
         release == null -> StatusRow(
-            icon = Icons.Rounded.RemoveCircleOutline,
+            icon = R.drawable.ic_line_missing,
             ok = false,
             name = current,
             status = stringResource(R.string.update_unknown),
         )
         level == UpdateLevel.CURRENT -> StatusRow(
-            icon = Icons.Rounded.CheckCircle,
+            icon = R.drawable.ic_line_check,
             ok = true,
             name = current,
             status = stringResource(R.string.update_none),
-            color = if (dark) SoftGreenDark else SoftGreenLight,
+            color = MaterialTheme.colorScheme.tertiary,
         )
         else -> StatusRow(
-            icon = Icons.Rounded.Warning,
+            icon = R.drawable.ic_line_warning,
             ok = false,
             name = current,
             status = stringResource(R.string.update_available, release.tag),
             onClick = { open(release.url) },
             color = if (level == UpdateLevel.MAJOR) {
                 MaterialTheme.colorScheme.error
-            } else if (dark) {
-                OrangeDark
             } else {
-                OrangeLight
+                LocalAccents.current.warning
             },
         )
     }
@@ -155,11 +147,6 @@ private fun LinkButton(text: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 0.dp)) {
         Text(text)
         Spacer(Modifier.width(8.dp))
-        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(painterResource(R.drawable.ic_line_link), contentDescription = null, modifier = Modifier.size(18.dp))
     }
 }
-
-private val SoftGreenDark = Color(0xFF81C784)
-private val SoftGreenLight = Color(0xFF388E3C)
-private val OrangeDark = Color(0xFFFFB74D)
-private val OrangeLight = Color(0xFFEF6C00)
