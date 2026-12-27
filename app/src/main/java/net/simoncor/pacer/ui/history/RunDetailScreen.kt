@@ -50,6 +50,7 @@ import net.simoncor.pacer.domain.Weather
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.common.Prompt
 import net.simoncor.pacer.ui.common.Tile
+import net.simoncor.pacer.ui.common.TileFocus
 import net.simoncor.pacer.ui.common.TileGap
 import net.simoncor.pacer.ui.common.TileIconButton
 import net.simoncor.pacer.ui.common.currentLocale
@@ -73,7 +74,7 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
         { cursor?.let { t -> detail?.let { RunSeries.pointAt(it.track, t)?.position } } }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    TileFocus(RUN_TILE) {
         val d = detail
         Column(
             modifier = Modifier
@@ -88,7 +89,7 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(340.dp)
-                    .tileFrame()
+                    .tileFrame(MAP_TILE)
                     .padding(2.dp)
                     .clip(MaterialTheme.shapes.small),
             ) {
@@ -120,7 +121,7 @@ private fun DetailBody(
     val name = runName(run)
     val country = runCountry(run)
 
-    Tile(active = true) {
+    Tile(RUN_TILE) {
         Prompt("git show", path = "~/runs")
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             RunTitle(run, name)
@@ -386,6 +387,9 @@ private fun SplitRow(split: Split, format: Formatter, unitM: Double, fastest: Do
         Text(format.pace(split.distanceM, split.durationMs), fontWeight = FontWeight.Medium)
     }
 }
+
+private const val RUN_TILE = "run"
+private const val MAP_TILE = "map"
 
 // The elevation graph shows at least this much height, so flat runs look flat.
 private const val ELEVATION_MIN_SPAN_M = 30.0

@@ -1,8 +1,13 @@
 package net.simoncor.pacer.ui.common
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +29,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +46,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -63,7 +76,7 @@ private val Radius = 8.dp
 /** A window of the desktop: a [command] as decoration, a [title] with a line below it, and the content. */
 @Composable
 fun Tile(command: String, title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Tile(modifier) {
+    Tile(title, modifier) {
         Prompt(command)
         Text(title, style = MaterialTheme.typography.headlineSmall)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -71,26 +84,54 @@ fun Tile(command: String, title: String, modifier: Modifier = Modifier, content:
     }
 }
 
-/** An [active] tile is the one the screen is about; there is one at most. */
+/** [name] is what tells it from the other tiles of the screen; the one that has the focus is lit. */
 @Composable
-fun Tile(modifier: Modifier = Modifier, active: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun Tile(name: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .tileFrame(active)
+            .tileFrame(name)
             .padding(TilePadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
 }
 
-/** The ground and the border of a tile. */
+private val LocalTileFocus = compositionLocalOf<MutableState<String>?> { null }
+
+/** As with the windows of a desktop, one tile in [content] has the focus: [first], and then the last one tapped. */
 @Composable
-fun Modifier.tileFrame(active: Boolean = false): Modifier {
-    val shape = RoundedCornerShape(Radius)
-    val line = if (active) LocalAccents.current.activeBorder else MaterialTheme.colorScheme.outlineVariant
-    return clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).border(Border, line, shape)
+fun TileFocus(first: String, content: @Composable () -> Unit) {
+    val focus = rememberSaveable { mutableStateOf(first) }
+    CompositionLocalProvider(LocalTileFocus provides focus, content = content)
 }
+
+/** The ground and the border of a tile; without a [name] it never gets the focus. */
+@Composable
+fun Modifier.tileFrame(name: String? = null): Modifier {
+    val focus = LocalTileFocus.current
+    val shape = RoundedCornerShape(Radius)
+    val lit = name != null && focus?.value == name
+    val line by animateColorAsState(
+        if (lit) LocalAccents.current.activeBorder else MaterialTheme.colorScheme.outlineVariant,
+        tween(FOCUS_MS),
+        label = "tile border",
+    )
+    return clip(shape)
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .border(Border, line, shape)
+        .then(if (name == null || focus == null) Modifier else Modifier.onTap(name) { focus.value = name })
+}
+
+/** Hears a tap before what is inside gets it, and leaves it alone. A scroll is no tap. */
+private fun Modifier.onTap(key: Any, action: () -> Unit) = pointerInput(key) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (waitForUpOrCancellation(PointerEventPass.Initial) != null) action()
+    }
+}
+
+private const val FOCUS_MS = 150
 
 /** A piece of one tall tile, so that a long list can still be a lazy one. */
 @Composable

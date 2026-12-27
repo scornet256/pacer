@@ -56,6 +56,7 @@ import net.simoncor.pacer.tracking.DebugTrace
 import net.simoncor.pacer.ui.FloatingBarClearance
 import net.simoncor.pacer.ui.common.Tile
 import net.simoncor.pacer.ui.common.TileButton
+import net.simoncor.pacer.ui.common.TileFocus
 import net.simoncor.pacer.ui.common.TileGap
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,156 +114,158 @@ fun SettingsScreen() {
 
     if (showStretches) StretchSheet(onDismiss = { showStretches = false })
 
-    PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = {
-            refreshing = true
-            refreshes++
-        },
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-    ) {
-        Column(
+    TileFocus(stringResource(R.string.settings_appearance)) {
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                refreshing = true
+                refreshes++
+            },
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = TileGap)
-                .padding(top = TileGap, bottom = FloatingBarClearance),
-            verticalArrangement = Arrangement.spacedBy(TileGap),
+                .statusBarsPadding(),
         ) {
-            AppearanceCard(settings, save)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = TileGap)
+                    .padding(top = TileGap, bottom = FloatingBarClearance),
+                verticalArrangement = Arrangement.spacedBy(TileGap),
+            ) {
+                AppearanceCard(settings, save)
 
-            UnitsCard(settings, save)
+                UnitsCard(settings, save)
 
-            RunningCard(settings, save, onShowStretches = { showStretches = true })
+                RunningCard(settings, save, onShowStretches = { showStretches = true })
 
-            Tile("sudo -l", stringResource(R.string.settings_permissions)) {
-                PermissionRows(refreshes)
-            }
-
-            Tile("sensors", stringResource(R.string.sensors_title)) {
-                SensorRows(sensors)
-            }
-
-            Tile("tar czf backup.tgz data.json", stringResource(R.string.settings_backup)) {
-                ServerRows(backupBusy)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                BackupRows(backupBusy)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    stringResource(R.string.backup_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TileButton(
-                        stringResource(R.string.backup_export),
-                        enabled = !backupBusy,
-                        modifier = Modifier.weight(1f),
-                        onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") },
-                    )
-                    // Mail and chat apps often save attachments without the JSON type.
-                    TileButton(
-                        stringResource(R.string.backup_import),
-                        enabled = !backupBusy,
-                        modifier = Modifier.weight(1f),
-                        onClick = { importer.launch(arrayOf("application/json", "*/*")) },
-                    )
+                Tile("sudo -l", stringResource(R.string.settings_permissions)) {
+                    PermissionRows(refreshes)
                 }
-            }
 
-            Tile("git push health", stringResource(R.string.settings_health)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.health_connect), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.health_connect_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Switch(
-                        checked = settings.healthConnect && healthGranted,
-                        onCheckedChange = { on ->
-                            when {
-                                !on -> scope.launch {
-                                    app.settings.setHealthConnect(false)
-                                    app.runs.clearHealthPending()
-                                }
-                                !HealthConnect.available(context) -> Toast.makeText(
-                                    context,
-                                    R.string.health_connect_missing,
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                                else -> healthPermissions.launch(HealthConnect.permissions)
-                            }
-                        },
-                    )
+                Tile("sensors", stringResource(R.string.sensors_title)) {
+                    SensorRows(sensors)
                 }
-                if (!healthGranted) {
+
+                Tile("tar czf backup.tgz data.json", stringResource(R.string.settings_backup)) {
+                    ServerRows(backupBusy)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    BackupRows(backupBusy)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text(
-                        stringResource(R.string.health_connect_revoked),
+                        stringResource(R.string.backup_hint),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-            }
-
-            Tile("journalctl -u pacer", stringResource(R.string.settings_debug)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.debug_log), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.debug_log_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TileButton(
+                            stringResource(R.string.backup_export),
+                            enabled = !backupBusy,
+                            modifier = Modifier.weight(1f),
+                            onClick = { exporter.launch("pacer-runs-${LocalDate.now()}.json") },
+                        )
+                        // Mail and chat apps often save attachments without the JSON type.
+                        TileButton(
+                            stringResource(R.string.backup_import),
+                            enabled = !backupBusy,
+                            modifier = Modifier.weight(1f),
+                            onClick = { importer.launch(arrayOf("application/json", "*/*")) },
                         )
                     }
-                    Spacer(Modifier.width(16.dp))
-                    Switch(
-                        checked = settings.debugLog,
-                        onCheckedChange = { scope.launch { app.settings.setDebugLog(it) } },
+                }
+
+                Tile("git push health", stringResource(R.string.settings_health)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.health_connect), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.health_connect_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Switch(
+                            checked = settings.healthConnect && healthGranted,
+                            onCheckedChange = { on ->
+                                when {
+                                    !on -> scope.launch {
+                                        app.settings.setHealthConnect(false)
+                                        app.runs.clearHealthPending()
+                                    }
+                                    !HealthConnect.available(context) -> Toast.makeText(
+                                        context,
+                                        R.string.health_connect_missing,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    else -> healthPermissions.launch(HealthConnect.permissions)
+                                }
+                            },
+                        )
+                    }
+                    if (!healthGranted) {
+                        Text(
+                            stringResource(R.string.health_connect_revoked),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+
+                Tile("journalctl -u pacer", stringResource(R.string.settings_debug)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.debug_log), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.debug_log_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Switch(
+                            checked = settings.debugLog,
+                            onCheckedChange = { scope.launch { app.settings.setDebugLog(it) } },
+                        )
+                    }
+                    Text(
+                        if (debugLogs > 0) {
+                            pluralStringResource(R.plurals.debug_kept, debugLogs, debugLogs)
+                        } else {
+                            stringResource(R.string.debug_none)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TileButton(
+                        stringResource(R.string.debug_share),
+                        enabled = debugLogs > 0,
+                        onClick = { scope.launch { shareDebugLog(context) } },
                     )
                 }
-                Text(
-                    if (debugLogs > 0) {
-                        pluralStringResource(R.plurals.debug_kept, debugLogs, debugLogs)
-                    } else {
-                        stringResource(R.string.debug_none)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TileButton(
-                    stringResource(R.string.debug_share),
-                    enabled = debugLogs > 0,
-                    onClick = { scope.launch { shareDebugLog(context) } },
-                )
-            }
 
-            Tile("head /dev/urandom", stringResource(R.string.settings_demo)) {
-                Text(
-                    if (demoCount > 0) {
-                        pluralStringResource(R.plurals.demo_present, demoCount, demoCount)
-                    } else {
-                        stringResource(R.string.demo_absent)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TileButton(
-                    stringResource(if (demoCount > 0) R.string.demo_remove else R.string.demo_add),
-                    enabled = !demoBusy,
-                    danger = demoCount > 0,
-                    onClick = { app.setDemoRuns(present = demoCount == 0) },
-                )
-            }
+                Tile("head /dev/urandom", stringResource(R.string.settings_demo)) {
+                    Text(
+                        if (demoCount > 0) {
+                            pluralStringResource(R.plurals.demo_present, demoCount, demoCount)
+                        } else {
+                            stringResource(R.string.demo_absent)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TileButton(
+                        stringResource(if (demoCount > 0) R.string.demo_remove else R.string.demo_add),
+                        enabled = !demoBusy,
+                        danger = demoCount > 0,
+                        onClick = { app.setDemoRuns(present = demoCount == 0) },
+                    )
+                }
 
-            Tile("pacer --version", stringResource(R.string.settings_about)) {
-                AppVersion(latest, checked)
-                Credits()
+                Tile("pacer --version", stringResource(R.string.settings_about)) {
+                    AppVersion(latest, checked)
+                    Credits()
+                }
             }
         }
     }
