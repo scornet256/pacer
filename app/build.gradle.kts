@@ -127,6 +127,7 @@ dependencies {
     implementation(libs.play.location)
     implementation(libs.code.scanner)
     implementation(libs.health.connect)
+    constraints { implementation(libs.guava) { because("the one Health Connect asks for has known vulnerabilities") } }
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)

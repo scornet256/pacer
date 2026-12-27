@@ -33,4 +33,18 @@ steps:
     depends_on:
       - "gitleaks"
     commands:
-      - "./gradlew --no-daemon ktlintCheck lintDebug testDebugUnitTest assembleDebug"
+      - "./gradlew --no-daemon ktlintCheck lintDebug testDebugUnitTest assembleDebug :app:cyclonedxDirectBom"
+
+  # known vulnerabilities in what would be released
+  - name: "scanning"
+    when:
+      - event: "pull_request"
+      - event: "manual"
+    # renovate: datasource=docker depName=docker.io/anchore/grype
+    image: "cr.simoncor.net/dockerhub/anchore/grype:v0.124.0-debug"
+    # the debug image has busybox at /busybox, no /bin/sh
+    entrypoint: ["/busybox/sh", "-c", "echo $CI_SCRIPT | base64 -d | /busybox/sh -e"]
+    depends_on:
+      - "android"
+    commands:
+      - "/grype sbom:app/build/reports/cyclonedx-direct/bom.json --fail-on negligible"

@@ -295,7 +295,8 @@ Notes from the build:
   segments, plus distance. Google Fit reads them from there; the Google Fit APIs themselves are retired. Pacer
   asks for write permissions only.
 - **SBOM**: every release carries a CycloneDX SBOM of the release runtime classpath (CycloneDX Gradle plugin) and
-  an SPDX copy converted by syft, like the Go projects.
+  an SPDX copy converted by syft, like the Go projects. Grype has to find nothing in it,
+  of any severity, or there is no release.
 
 ## Decisions
 

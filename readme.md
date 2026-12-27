@@ -98,6 +98,9 @@ A tag `vX.Y.Z` builds the signed release APK in Woodpecker and publishes a relea
 - `pacer-vX.Y.Z-sbom.cyclonedx.json`: the dependencies in the APK, from the CycloneDX Gradle plugin
 - `pacer-vX.Y.Z-sbom.spdx.json`: the same SBOM converted to SPDX by syft
 
+A release is only made when [Grype](https://github.com/anchore/grype) finds no known vulnerability in that SBOM. To check
+one again later: `grype sbom:pacer-vX.Y.Z-sbom.cyclonedx.json`.
+
 Dependency updates come from Renovate.
 
 ## Thanks

@@ -37,12 +37,23 @@ steps:
     commands:
       - "/syft convert \"out/pacer-${CI_COMMIT_TAG}-sbom.cyclonedx.json\" -o \"spdx-json=out/pacer-${CI_COMMIT_TAG}-sbom.spdx.json\""
 
+  # no release with a known vulnerability, of any severity
+  - name: "scanning"
+    # renovate: datasource=docker depName=docker.io/anchore/grype
+    image: "cr.simoncor.net/dockerhub/anchore/grype:v0.124.0-debug"
+    # the debug image has busybox at /busybox, no /bin/sh
+    entrypoint: ["/busybox/sh", "-c", "echo $CI_SCRIPT | base64 -d | /busybox/sh -e"]
+    depends_on:
+      - "sbom"
+    commands:
+      - "/grype \"sbom:out/pacer-${CI_COMMIT_TAG}-sbom.cyclonedx.json\" --fail-on negligible"
+
   # forgejo release with the apk and a changelog from the conventional commits
   - name: "release"
     # renovate: datasource=docker depName=docker.io/goreleaser/goreleaser
     image: "cr.simoncor.net/dockerhub/goreleaser/goreleaser:v2.20.7"
     depends_on:
-      - "sbom"
+      - "scanning"
     environment:
       GITEA_TOKEN:
         from_secret: "goreleaser_forgejo_token"
