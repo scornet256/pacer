@@ -57,6 +57,8 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
     private var movingSince: Long? = null
     private var lastAccuracy: Float? = null
     private var lastTraceSecond = -1L
+    private var firstFixAt: Long? = null
+    private var settling = true
 
     /** Debug trace: every decision the tracker makes, for the debug log (docs/debug-log.md). */
     var trace: ((type: String, fields: Map<String, Any?>) -> Unit)? = null
@@ -119,6 +121,15 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
         if (fix.time <= after) return false.also { fixTrace(fix, "stale") }
         val d = prev?.let { Geo.distanceM(it.position, fix.position) } ?: 0.0
         val dt = prev?.let { (fix.time - it.time) / 1000.0 } ?: 0.0
+        if (settles(fix, d, dt)) {
+            // The positions so far were off, not you: the track starts here instead of drawing the correction.
+            points.clear()
+            distanceM = 0.0
+            fix.speedMps?.let { speeds.addLast(fix.time to it.toDouble()) }
+            addPoint(fix, fix.speedMps?.toDouble())
+            fixTrace(fix, "restart", fix.speedMps?.toDouble())
+            return true
+        }
         if (prev != null && d / dt > MAX_SPEED_MPS) return false.also { fixTrace(fix, "jump") }
 
         val moved = if (prev != null) d / dt else null
@@ -142,6 +153,13 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
             if (d < accuracy * 0.5 || (still && d < accuracy * 1.5)) return true.also { fixTrace(fix, "jitter", speed) }
         }
 
+        addPoint(fix, speed)
+        distanceM += d
+        fixTrace(fix, "kept", speed)
+        return true
+    }
+
+    private fun addPoint(fix: Fix, speed: Double?) {
         points += TrackPoint(
             time = fix.time,
             position = fix.position,
@@ -151,9 +169,20 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
             altitudeM = fix.altitudeM,
             cadenceSpm = cadence(fix.time),
         )
-        distanceM += d
-        fixTrace(fix, "kept", speed)
-        return true
+    }
+
+    /**
+     * True when [fix] corrects the first positions, which can be tens of metres off: it lies [d] metres from the last
+     * point, clearly further than the receiver's speed allows in [dt] seconds. Only until the receiver is sure.
+     */
+    private fun settles(fix: Fix, d: Double, dt: Double): Boolean {
+        if (!settling) return false
+        val first = firstFixAt ?: fix.time.also { firstFixAt = it }
+        settling = fix.accuracyM > SETTLED_ACCURACY_M && fix.time - first < SETTLING_MS
+        val reported = fix.speedMps ?: return false
+        // Some receivers report 0 while you move: only believe it when the steps agree.
+        if (reported < 0.3 && (cadence(fix.time) ?: BREAK_CADENCE) >= WALK_CADENCE) return false
+        return points.isNotEmpty() && d - reported * dt > SETTLING_JUMP_M
     }
 
     /** Called about once a second; decides on automatic breaks. */
@@ -264,7 +293,9 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
 
     /** The state of the run and its points from index [from] on, for the [RunJournal]. */
     fun checkpoint(now: Long, plan: Schedule?, barometer: Boolean = false, from: Int = 0): Checkpoint {
-        val new = points.subList(from.coerceIn(0, points.size), points.size)
+        // The first points can still be replaced (see settles), so at first every checkpoint holds them all.
+        val early = firstFixAt.let { it == null || now - it < 4 * SETTLING_MS }
+        val new = points.subList(if (early) 0 else from.coerceIn(0, points.size), points.size)
         return Checkpoint(
             id = id,
             startTime = startTime,
@@ -286,9 +317,13 @@ class RunTracker(val id: String = UUID.randomUUID().toString(), val startTime: L
     companion object {
         const val MAX_ACCURACY_M = 25f
         const val START_GRACE_MS = 10_000L
+        const val SETTLED_ACCURACY_M = 5f
+        const val SETTLING_MS = 30_000L
+        const val SETTLING_JUMP_M = 4.0
         const val MAX_SPEED_MPS = 12.0
         const val BREAK_CADENCE = 130f
         const val RUN_CADENCE = 140f
+        const val WALK_CADENCE = 60f
         const val BREAK_SPEED_MPS = 7 / 3.6
         const val RUN_SPEED_MPS = 8 / 3.6
         private const val CADENCE_WINDOW_MS = 10_000L

@@ -135,6 +135,49 @@ class TrackingTest {
         assertEquals(SegmentType.STAND, tracker.state)
     }
 
+    /** Walks east at 1.4 m/s; the first positions are [offNorthM] metres off while the receiver finds out. */
+    private fun settle(tracker: RunTracker, offNorthM: List<Double>, seconds: Int, speed: Float?) {
+        for (s in 1..seconds) {
+            val off = offNorthM.getOrElse(s - 1) { 0.0 }
+            val at = Geo.offset(LatLon(52.3, 4.65), off, s * 1.4)
+            tracker.onFix(Fix(s * 1000L, at, if (s <= offNorthM.size) 9f else 4f, speed))
+            tracker.tick(s * 1000L)
+        }
+    }
+
+    @Test
+    fun theFirstPositionsMayBeOff() {
+        val tracker = RunTracker(startTime = 0)
+        settle(tracker, listOf(40.0, 26.0, 12.0, 25.0, 12.0, 0.0), 60, 1.4f)
+        val run = tracker.finish(60_000, null)
+        // From the first good position on, without the way there.
+        assertEquals(54 * 1.4, run.totalDistanceM, 4.0)
+        assertEquals(tracker.distanceM, run.totalDistanceM, 0.01)
+    }
+
+    @Test
+    fun aJumpAfterSettlingKeepsTheRun() {
+        val tracker = RunTracker(startTime = 0)
+        settle(tracker, emptyList(), 60, 1.4f)
+        val before = tracker.pointCount
+        tracker.onFix(Fix(61_000, Geo.offset(LatLon(52.3, 4.65), 10.0, 61 * 1.4), 9f, 1.4f))
+        assertTrue(tracker.pointCount >= before)
+    }
+
+    @Test
+    fun aReceiverWithoutSpeedKeepsItsStart() {
+        val tracker = RunTracker(startTime = 0)
+        // Always 9 m accurate and always 0 m/s, while the steps say otherwise.
+        var at = LatLon(52.3, 4.65)
+        for (s in 1..60) {
+            repeat(3) { tracker.onStep(s * 1000L - 900 + it * 300) }
+            at = Geo.offset(at, 0.0, 3.0)
+            tracker.onFix(Fix(s * 1000L, at, 9f, 0f))
+            tracker.tick(s * 1000L)
+        }
+        assertEquals(59 * 3.0, tracker.distanceM, 16.0)
+    }
+
     @Test
     fun manualBreakHoldsUntilResume() {
         val t0 = 0L

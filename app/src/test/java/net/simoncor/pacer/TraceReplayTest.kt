@@ -99,7 +99,9 @@ class TraceReplayTest {
             val lines = file.readLines()
             println("${file.name}: recorded")
             lines.filter { "\"e\":\"segment\"" in it }.forEach { println("  $it") }
-            println("${file.name}: replayed ${TraceReplay.replay(lines).summary()}")
+            val run = TraceReplay.replay(lines)
+            println("${file.name}: replayed ${run.summary()}")
+            println("  metres ${run.segments.map { it.distanceM.toInt() }}, ${run.points.size} points")
         }
     }
 }

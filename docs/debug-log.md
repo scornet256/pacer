@@ -29,7 +29,8 @@ are added, never renamed.
 | `recovered` | The next app start saved a killed run | `points`, `end` |
 | `crash` | The app crashed during the run | `thread`, `error` (stack trace) |
 
-`fix.result` is `kept`, or why the fix was dropped: `accuracy` (worse than 25 m), `stale` (from before the run, or
+`fix.result` is `kept`, `restart` (GPS was still settling and the earlier points were off, so the track starts again
+here), or why the fix was dropped: `accuracy` (worse than 25 m), `stale` (from before the run, or
 not newer than the last point), `jump` (faster than 12 m/s from the last point) or `jitter` (within GPS wander of
 the last point).
 

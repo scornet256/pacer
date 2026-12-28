@@ -43,6 +43,23 @@ class RunJournalTest {
     }
 
     @Test
+    fun aStartThatWasOffIsReplacedOnDiskToo() {
+        val journal = RunJournal.forRun(dir, "run")
+        val tracker = RunTracker(startTime = 0)
+        for (s in 1..200) {
+            // 40 m off for the first 20 s, so the first checkpoint holds only wrong points.
+            val at = Geo.offset(LatLon(52.3, 4.65), if (s <= 20) 40.0 else 0.0, s * 3.0)
+            tracker.onFix(Fix(s * 1000L, at, if (s <= 20) 9f else 4f, 3f))
+            tracker.tick(s * 1000L)
+            if (s % 15 == 0) journal.append(tracker.checkpoint(s * 1000L, plan, true, journal.savedPoints))
+        }
+        journal.append(tracker.checkpoint(200_000, plan, true, journal.savedPoints))
+        val direct = tracker.finish(200_000, plan, barometer = true)
+        assertEquals(179 * 3.0, direct.totalDistanceM, 5.0)
+        assertEquals(direct, journal.read())
+    }
+
+    @Test
     fun aCheckpointHoldsOnlyTheNewPoints() {
         val journal = RunJournal.forRun(dir, "run")
         record(journal)
