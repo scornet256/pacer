@@ -123,7 +123,8 @@ class ServerTest {
         answer = 204 to ""
         client.seal(run.id, sealed)
         assertEquals("PUT /api/v1/readable/${run.id}", requests.last())
-        assertFalse("Dam" in bodies.last())
+        // With its quotes: the sealed text is random letters, which spell a bare Dam now and then.
+        assertFalse("\"Dam\"" in bodies.last())
     }
 
     @Test
