@@ -114,7 +114,13 @@ Pacer stands on the work of others. If you like it, have a look at them too:
 - [OpenFreeMap](https://openfreemap.org): hosts the map tiles, free and without a key
 - [MapLibre](https://maplibre.org): draws the maps (BSD)
 - [Natural Earth](https://www.naturalearthdata.com): the borders of countries, for the flags (public domain)
+- [Noctalia](https://github.com/noctalia-dev/noctalia-shell): the colours, adapted
+  ([MIT](docs/licences/noctalia-MIT.txt))
+- [Maven Pro](https://fonts.google.com/specimen/Maven+Pro) and
+  [JetBrains Mono](https://www.jetbrains.com/lp/mono/): the letters ([OFL](docs/licences/fonts-OFL.txt))
 - [Kotlin](https://kotlinlang.org) and [Jetpack Compose](https://developer.android.com/compose): what the app is built with
+
+The look follows a [design guide](https://git.simoncor.net/simon/design) of its own, free to use for your projects too.
 
 ## Licence
 
