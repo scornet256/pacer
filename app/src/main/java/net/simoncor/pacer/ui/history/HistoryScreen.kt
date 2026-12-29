@@ -65,7 +65,8 @@ import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.ui.FloatingBarClearance
 import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.common.EmptyState
-import net.simoncor.pacer.ui.common.Prompt
+import net.simoncor.pacer.ui.common.Help
+import net.simoncor.pacer.ui.common.HelpColor
 import net.simoncor.pacer.ui.common.Tag
 import net.simoncor.pacer.ui.common.TileGap
 import net.simoncor.pacer.ui.common.TilePadding
@@ -123,12 +124,17 @@ fun HistoryScreen(onOpenRun: (Long) -> Unit) {
                         .fillMaxWidth()
                         .padding(TilePadding),
                 ) {
-                    Prompt("ls -l --group-by=month", path = "~/runs")
-                    Text(
-                        stringResource(R.string.runs_title),
-                        style = MaterialTheme.typography.headlineLarge,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    ) {
+                        Text(stringResource(R.string.runs_title), style = MaterialTheme.typography.headlineLarge)
+                        Help {
+                            HelpColor(MaterialTheme.colorScheme.tertiary, stringResource(R.string.free_run))
+                            HelpColor(MaterialTheme.colorScheme.primary, stringResource(R.string.help_schedule))
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
             byMonth.forEach { (month, monthRuns) ->

@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -23,6 +22,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import net.simoncor.pacer.domain.Formatter
 import net.simoncor.pacer.domain.RunSeries
 import net.simoncor.pacer.domain.Sample
@@ -30,7 +32,7 @@ import net.simoncor.pacer.domain.Sample
 /**
  * A line over the run's time axis. Breaks show as shaded bands; [invert] puts low values at the
  * top, which is what you want for pace (faster is higher). Tapping or dragging sideways picks a time: [cursor], shared by
- * the graphs of a run.
+ * the graphs of a run. The grid has three or four lines at a multiple of one of the [steps].
  */
 @Composable
 fun MetricChart(
@@ -39,7 +41,7 @@ fun MetricChart(
     breaks: List<LongRange>,
     start: Long,
     end: Long,
-    color: Color,
+    steps: List<Double>,
     label: (Double) -> String,
     summary: String,
     cursor: () -> Long?,
@@ -57,19 +59,21 @@ fun MetricChart(
         low = middle - minSpan / 2
         high = middle + minSpan / 2
     }
-    val pad = ((high - low) * 0.12).coerceAtLeast(0.5)
-    low -= pad
-    high += pad
+    val step = steps.firstOrNull { ceil(high / it) - floor(low / it) <= 3 } ?: ((high - low) / 3).coerceAtLeast(0.1)
+    low = floor(low / step) * step
+    high = (ceil(high / step) * step).coerceAtLeast(low + step)
+    val lines = ((high - low) / step).roundToInt()
 
     val measurer = rememberTextMeasurer()
     val axisStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val grid = MaterialTheme.colorScheme.outlineVariant
-    val band = walkColor.copy(alpha = 0.14f)
+    val band = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+    val color = MaterialTheme.colorScheme.primary
 
     Column {
         Row {
             Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Reading(samples, cursor, label, summary, color)
+            Reading(samples, cursor, label, summary)
         }
         Canvas(
             modifier = Modifier
@@ -95,11 +99,10 @@ fun MetricChart(
             breaks.forEach { r ->
                 drawRect(band, Offset(x(r.first), top), Size(x(r.last) - x(r.first), bottom - top))
             }
-            // Three grid lines with values: top, middle, bottom.
-            listOf(0f, 0.5f, 1f).forEach { f ->
-                val yy = top + (bottom - top) * f
+            (0..lines).forEach { i ->
+                val v = low + i * step
+                val yy = y(v)
                 drawLine(grid, Offset(left, yy), Offset(size.width, yy), strokeWidth = 1.dp.toPx())
-                val v = if (invert) low + (high - low) * f else high - (high - low) * f
                 val text = measurer.measure(label(v), axisStyle)
                 drawText(text, topLeft = Offset(0f, yy - text.size.height / 2f))
             }
@@ -129,7 +132,7 @@ fun MetricChart(
             drawPath(
                 path,
                 color,
-                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
 
             cursor()?.let { t ->
@@ -142,15 +145,9 @@ fun MetricChart(
 
 /** The value at the cursor, or [summary] while there is none. Apart, so only this changes while dragging. */
 @Composable
-private fun Reading(
-    samples: List<Sample>,
-    cursor: () -> Long?,
-    label: (Double) -> String,
-    summary: String,
-    color: Color,
-) {
+private fun Reading(samples: List<Sample>, cursor: () -> Long?, label: (Double) -> String, summary: String) {
     val text = cursor()?.let { t -> RunSeries.valueAt(samples, t)?.let(label) ?: "–" } ?: summary
-    Text(text, style = MaterialTheme.typography.titleSmall, color = color)
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private val LabelWidth = 44.dp

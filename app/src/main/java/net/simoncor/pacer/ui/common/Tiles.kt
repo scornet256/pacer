@@ -54,17 +54,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import net.simoncor.pacer.ui.theme.JetBrainsMono
 import net.simoncor.pacer.ui.theme.LocalAccents
 
 /** Between tiles, and between the tiles and the edge. */
@@ -80,6 +75,29 @@ fun TitledTile(title: String, modifier: Modifier = Modifier, content: @Composabl
         Text(title, style = MaterialTheme.typography.headlineSmall)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         content()
+    }
+}
+
+/** A tile with numbers or graphs: a small [title] without a line, as in the design guide. */
+@Composable
+fun DataTile(
+    title: String,
+    modifier: Modifier = Modifier,
+    help: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Tile(title, modifier) {
+        DataTitle(title, help)
+        content()
+    }
+}
+
+/** The title of a [DataTile]. */
+@Composable
+fun DataTitle(title: String, help: (@Composable ColumnScope.() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp))
+        if (help != null) Help(help)
     }
 }
 
@@ -154,33 +172,6 @@ fun Modifier.tilePart(first: Boolean = false, last: Boolean = false): Modifier {
             )
         }
     }
-}
-
-/** Decoration for the top of a screen, never for each tile; screen readers skip it. */
-@Composable
-fun Prompt(command: String, modifier: Modifier = Modifier, path: String = "~") {
-    val colors = MaterialTheme.colorScheme
-    val flag = LocalAccents.current.warning
-    val text = buildAnnotatedString {
-        withStyle(SpanStyle(colors.tertiary)) { append("runner") }
-        append("@")
-        withStyle(SpanStyle(colors.primary)) { append("pacer") }
-        append(":")
-        withStyle(SpanStyle(colors.secondary)) { append(path) }
-        append("$")
-        command.split(" ").forEach { word ->
-            withStyle(SpanStyle(if (word.startsWith("-")) flag else colors.onSurface)) { append(" $word") }
-        }
-    }
-    Text(
-        text,
-        fontFamily = JetBrainsMono,
-        fontSize = 12.sp,
-        color = colors.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier.clearAndSetSemantics {},
-    )
 }
 
 @Composable

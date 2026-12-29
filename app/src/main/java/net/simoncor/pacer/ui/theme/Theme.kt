@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import net.simoncor.pacer.R
 import net.simoncor.pacer.settings.ThemeMode
 
@@ -105,7 +106,8 @@ private val MavenPro = FontFamily(maven(FontWeight.Normal), maven(FontWeight.Med
 /** Only for what comes from a terminal. */
 val JetBrainsMono = FontFamily(Font(R.font.jetbrains_mono))
 
-private fun TextStyle.read() = copy(fontFamily = MavenPro)
+/** Nothing people have to read is smaller than 13. */
+private fun TextStyle.read() = copy(fontFamily = MavenPro, fontSize = maxOf(fontSize.value, 13f).sp)
 
 private fun TextStyle.title() = copy(fontFamily = MavenPro, fontWeight = FontWeight.Bold)
 

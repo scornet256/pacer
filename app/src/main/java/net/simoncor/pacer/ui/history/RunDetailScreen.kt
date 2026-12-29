@@ -1,6 +1,7 @@
 package net.simoncor.pacer.ui.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,14 +48,17 @@ import net.simoncor.pacer.domain.RunSeries
 import net.simoncor.pacer.domain.SegmentType
 import net.simoncor.pacer.domain.SpeedDisplay
 import net.simoncor.pacer.domain.Split
+import net.simoncor.pacer.domain.Units
 import net.simoncor.pacer.domain.Weather
 import net.simoncor.pacer.ui.LocalFormatter
-import net.simoncor.pacer.ui.common.Prompt
+import net.simoncor.pacer.ui.common.DataTile
+import net.simoncor.pacer.ui.common.DataTitle
+import net.simoncor.pacer.ui.common.HelpColor
+import net.simoncor.pacer.ui.common.HelpText
 import net.simoncor.pacer.ui.common.Tile
 import net.simoncor.pacer.ui.common.TileFocus
 import net.simoncor.pacer.ui.common.TileGap
 import net.simoncor.pacer.ui.common.TileIconButton
-import net.simoncor.pacer.ui.common.TitledTile
 import net.simoncor.pacer.ui.common.currentLocale
 import net.simoncor.pacer.ui.common.tileFrame
 
@@ -96,14 +101,35 @@ fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
             ) {
                 if (d != null) RouteMap(d.route, mark, Modifier.fillMaxSize())
                 // Part of the map header, so it scrolls away instead of covering the stats.
-                TileIconButton(
-                    R.drawable.ic_line_back,
-                    stringResource(R.string.back),
-                    onBack,
-                    Modifier.padding(8.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(8.dp),
+                ) {
+                    TileIconButton(R.drawable.ic_line_back, stringResource(R.string.back), onBack)
+                    RouteTitle()
+                }
             }
             if (d != null) DetailBody(d, weather, mark, { cursor }, { cursor = it })
+        }
+    }
+}
+
+/** Floats on the map, so that the map can fill its tile. */
+@Composable
+private fun RouteTitle() {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .background(colors.surfaceContainer, MaterialTheme.shapes.small)
+            .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.small)
+            .padding(start = 14.dp),
+    ) {
+        DataTitle(stringResource(R.string.section_route)) {
+            HelpColor(colors.primary, stringResource(R.string.legend_running))
+            HelpColor(walkColor, stringResource(R.string.legend_walking))
+            HelpColor(colors.tertiary, stringResource(R.string.legend_start))
+            HelpColor(colors.error, stringResource(R.string.legend_finish))
         }
     }
 }
@@ -123,7 +149,6 @@ private fun DetailBody(
     val country = runCountry(run)
 
     Tile(RUN_TILE) {
-        Prompt("git show", path = "~/runs")
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             RunTitle(run, name)
             Row {
@@ -170,7 +195,7 @@ private fun DetailBody(
     Charts(detail, format, mark, cursor, onCursor)
 
     if (detail.segments.size > 1) {
-        TitledTile(stringResource(R.string.section_intervals)) {
+        DataTile(stringResource(R.string.section_intervals)) {
             detail.segments.forEach { segment ->
                 val label = stringResource(
                     when (segment.type) {
@@ -208,7 +233,7 @@ private fun DetailBody(
     val unitM = detail.unitM
     val splits = detail.splits
     if (splits.isNotEmpty()) {
-        TitledTile(stringResource(R.string.section_splits)) {
+        DataTile(stringResource(R.string.section_splits)) {
             val fastest = splits.minOf { it.durationMs * unitM / it.distanceM }
             splits.forEach { SplitRow(it, format, unitM, fastest) }
         }
@@ -227,7 +252,14 @@ private fun Charts(
     val breaks = detail.breaks
     val altitudeRange = detail.altitudeRangeM
 
-    TitledTile(stringResource(R.string.section_graphs)) {
+    val drift = altitudeRange >= FLAT_M && !run.barometer
+    DataTile(
+        stringResource(R.string.section_graphs),
+        help = {
+            HelpText(stringResource(R.string.graph_breaks_hint))
+            if (drift) HelpText(stringResource(R.string.elevation_gps_note))
+        },
+    ) {
         // The map is out of sight by the time the graphs are in view, so the route is here again.
         if (detail.outline != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -243,7 +275,7 @@ private fun Charts(
                 breaks = breaks,
                 start = run.startTime,
                 end = run.endTime,
-                color = MaterialTheme.colorScheme.primary,
+                steps = listOf(5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0),
                 label = { Formatter.clock((it * 1000).toLong()) },
                 summary = format.pace(run.runDistanceM, run.movingTimeMs),
                 invert = true,
@@ -257,7 +289,7 @@ private fun Charts(
                 breaks = breaks,
                 start = run.startTime,
                 end = run.endTime,
-                color = MaterialTheme.colorScheme.primary,
+                steps = listOf(0.5, 1.0, 2.0, 5.0, 10.0),
                 label = { "%.1f".format(it) },
                 summary = format.pace(run.runDistanceM, run.movingTimeMs),
                 cursor = cursor,
@@ -271,7 +303,7 @@ private fun Charts(
                 breaks = breaks,
                 start = run.startTime,
                 end = run.endTime,
-                color = MaterialTheme.colorScheme.tertiary,
+                steps = listOf(5.0, 10.0, 20.0, 25.0, 50.0, 100.0),
                 label = { "%.0f".format(it) },
                 summary = detail.runningCadence?.let { "%.0f spm".format(it) }.orEmpty(),
                 cursor = cursor,
@@ -279,33 +311,21 @@ private fun Charts(
             )
         }
         // Flat runs (a few metres of GPS/baro noise) get no elevation graph.
-        if (altitudeRange >= 3.0) {
+        if (altitudeRange >= FLAT_M) {
             MetricChart(
                 title = stringResource(R.string.graph_elevation),
                 samples = detail.altitude,
                 breaks = breaks,
                 start = run.startTime,
                 end = run.endTime,
-                color = MaterialTheme.colorScheme.secondary,
+                steps = heightSteps(format),
                 label = { format.height(it) },
                 summary = format.height(altitudeRange),
                 minSpan = ELEVATION_MIN_SPAN_M,
                 cursor = cursor,
                 onCursor = onCursor,
             )
-            if (!run.barometer) {
-                Text(
-                    stringResource(R.string.elevation_gps_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
-        Text(
-            stringResource(R.string.graph_breaks_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -335,14 +355,19 @@ private data class Stat(val label: String, val value: String, val big: Boolean =
 
 @Composable
 private fun StatGrid(stats: List<Stat>) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         stats.chunked(2).forEach { row ->
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { stat ->
-                    Column(Modifier.weight(1f)) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.small)
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                    ) {
                         Text(
                             stat.label,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
@@ -350,7 +375,7 @@ private fun StatGrid(stats: List<Stat>) {
                             style = if (stat.big) {
                                 MaterialTheme.typography.headlineLarge
                             } else {
-                                MaterialTheme.typography.titleLarge
+                                MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp)
                             },
                         )
                     }
@@ -374,13 +399,15 @@ private fun SplitRow(split: Split, format: Formatter, unitM: Double, fastest: Do
         Box(
             Modifier
                 .weight(1f)
-                .height(14.dp),
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         ) {
             Box(
                 Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(fraction)
-                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary),
             )
         }
@@ -393,4 +420,11 @@ private const val RUN_TILE = "run"
 private const val MAP_TILE = "map"
 
 // The elevation graph shows at least this much height, so flat runs look flat.
+private const val FLAT_M = 3.0
+
+/** In metres, but round in what is shown. */
+private fun heightSteps(format: Formatter): List<Double> {
+    val unit = if (format.units == Units.METRIC) 1.0 else 0.3048
+    return listOf(1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0).map { it * unit }
+}
 private const val ELEVATION_MIN_SPAN_M = 30.0
