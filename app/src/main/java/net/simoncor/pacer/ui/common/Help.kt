@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -103,13 +105,36 @@ fun HelpText(text: String) {
 
 /** What a [color] means, in a [Help]. */
 @Composable
-fun HelpColor(color: Color, text: String) {
+fun HelpColor(color: Color, text: String) = HelpMark(text) {
+    Box(
+        Modifier
+            .size(10.dp)
+            .background(color, CircleShape),
+    )
+}
+
+/** What a line of a [color] means, in a [Help]; [dashed] like on the map. */
+@Composable
+fun HelpLine(color: Color, text: String, dashed: Boolean = false) = HelpMark(text) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier.width(18.dp),
+    ) {
+        repeat(if (dashed) 3 else 1) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(4.dp)
+                    .background(color, CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HelpMark(text: String, mark: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier
-                .size(10.dp)
-                .background(color, CircleShape),
-        )
+        Box(Modifier.widthIn(min = 18.dp), contentAlignment = Alignment.Center) { mark() }
         HelpText(text)
     }
 }

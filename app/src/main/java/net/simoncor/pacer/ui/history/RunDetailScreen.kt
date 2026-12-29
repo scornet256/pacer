@@ -54,6 +54,7 @@ import net.simoncor.pacer.ui.LocalFormatter
 import net.simoncor.pacer.ui.common.DataTile
 import net.simoncor.pacer.ui.common.DataTitle
 import net.simoncor.pacer.ui.common.HelpColor
+import net.simoncor.pacer.ui.common.HelpLine
 import net.simoncor.pacer.ui.common.HelpText
 import net.simoncor.pacer.ui.common.Tile
 import net.simoncor.pacer.ui.common.TileFocus
@@ -126,8 +127,8 @@ private fun RouteTitle() {
             .padding(start = 14.dp),
     ) {
         DataTitle(stringResource(R.string.section_route)) {
-            HelpColor(colors.primary, stringResource(R.string.legend_running))
-            HelpColor(walkColor, stringResource(R.string.legend_walking))
+            HelpLine(colors.primary, stringResource(R.string.legend_running))
+            HelpLine(walkColor, stringResource(R.string.legend_walking), dashed = true)
             HelpColor(colors.tertiary, stringResource(R.string.legend_start))
             HelpColor(colors.error, stringResource(R.string.legend_finish))
         }

@@ -26,7 +26,7 @@ import net.simoncor.pacer.settings.ThemeMode
 class Accents(val warning: Color, val highlight: Color, val activeBorder: Color)
 
 private val DarkAccents = Accents(Color(0xFFF5A97F), Color(0xFFEED49F), Color(0xFF7AA2F7))
-private val LightAccents = Accents(Color(0xFFC2500A), Color(0xFFA8640A), Color(0xFF3565C9))
+private val LightAccents = Accents(Color(0xFFAF4809), Color(0xFF975A09), Color(0xFF3564C7))
 
 val LocalAccents = staticCompositionLocalOf { DarkAccents }
 
@@ -65,22 +65,22 @@ private val DarkColors = darkColorScheme(
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF3565C9),
+    primary = Color(0xFF3564C7),
     onPrimary = Color(0xFFE9EDF6),
     primaryContainer = Color(0xFFDDE2EE),
-    onPrimaryContainer = Color(0xFF3565C9),
-    secondary = Color(0xFF1E66F5),
+    onPrimaryContainer = Color(0xFF3564C7),
+    secondary = Color(0xFF0B58F3),
     onSecondary = Color(0xFFE9EDF6),
     secondaryContainer = Color(0xFFDDE2EE),
     onSecondaryContainer = Color(0xFF0A0D14),
-    tertiary = Color(0xFF2F7D1F),
+    tertiary = Color(0xFF2D771E),
     onTertiary = Color(0xFFE9EDF6),
     tertiaryContainer = Color(0xFFDDE2EE),
-    onTertiaryContainer = Color(0xFF2F7D1F),
-    error = Color(0xFFD20F39),
+    onTertiaryContainer = Color(0xFF2D771E),
+    error = Color(0xFFC50E36),
     onError = Color(0xFFE9EDF6),
     errorContainer = Color(0xFFF8D9DF),
-    onErrorContainer = Color(0xFFD20F39),
+    onErrorContainer = Color(0xFFC50E36),
     background = Color(0xFFE9EDF6),
     onBackground = Color(0xFF0A0D14),
     surface = Color(0xFFE9EDF6),
