@@ -106,7 +106,7 @@ private val MavenPro = FontFamily(maven(FontWeight.Normal), maven(FontWeight.Med
 /** Only for what comes from a terminal. */
 val JetBrainsMono = FontFamily(Font(R.font.jetbrains_mono))
 
-/** Nothing people have to read is smaller than 13. */
+/** Nothing people have to read is smaller than 13, except the word in a tag. */
 private fun TextStyle.read() = copy(fontFamily = MavenPro, fontSize = maxOf(fontSize.value, 13f).sp)
 
 private fun TextStyle.title() = copy(fontFamily = MavenPro, fontWeight = FontWeight.Bold)

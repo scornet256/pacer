@@ -277,7 +277,7 @@ fun Tag(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         text,
         color = color,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
         maxLines = 1,
         modifier = modifier
             .clip(MaterialTheme.shapes.extraSmall)
