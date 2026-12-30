@@ -1,0 +1,32 @@
+---
+when:
+  - event: "pull_request"
+  - event: "manual"
+
+depends_on:
+  - "lint"
+
+# one android build at a time, shared with release.yaml; the others wait in the queue
+concurrency:
+  limit: 1
+  group: "android"
+
+steps:
+
+  # ktlint, android lint, unit tests and a debug build; not again after a merge, the pull request had it
+  - name: "android"
+    # renovate: datasource=docker depName=ghcr.io/cirruslabs/android-sdk
+    image: "cr.simoncor.net/ghcr/cirruslabs/android-sdk:36"
+    commands:
+      - "./gradlew --no-daemon ktlintCheck lintDebug testDebugUnitTest assembleDebug :app:cyclonedxDirectBom"
+
+  # known vulnerabilities in what would be released
+  - name: "scanning"
+    # renovate: datasource=docker depName=docker.io/anchore/grype
+    image: "cr.simoncor.net/dockerhub/anchore/grype:v0.124.0-debug"
+    # the debug image has busybox at /busybox, no /bin/sh
+    entrypoint: ["/busybox/sh", "-c", "echo $CI_SCRIPT | base64 -d | /busybox/sh -e"]
+    depends_on:
+      - "android"
+    commands:
+      - "/grype sbom:app/build/reports/cyclonedx-direct/bom.json --fail-on negligible"

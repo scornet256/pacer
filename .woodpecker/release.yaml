@@ -3,6 +3,11 @@ when:
   - event: "tag"
     ref: "refs/tags/v*"
 
+# one android build at a time, shared with build.yaml; the others wait in the queue
+concurrency:
+  limit: 1
+  group: "android"
+
 steps:
 
   # signed release apk, version from the tag; $$ escapes runtime vars from woodpecker substitution
