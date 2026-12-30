@@ -56,12 +56,14 @@ import net.simoncor.pacer.ui.common.DataTitle
 import net.simoncor.pacer.ui.common.HelpColor
 import net.simoncor.pacer.ui.common.HelpLine
 import net.simoncor.pacer.ui.common.HelpText
+import net.simoncor.pacer.ui.common.Tag
 import net.simoncor.pacer.ui.common.Tile
 import net.simoncor.pacer.ui.common.TileFocus
 import net.simoncor.pacer.ui.common.TileGap
 import net.simoncor.pacer.ui.common.TileIconButton
 import net.simoncor.pacer.ui.common.currentLocale
 import net.simoncor.pacer.ui.common.tileFrame
+import net.simoncor.pacer.ui.theme.LocalAccents
 
 @Composable
 fun RunDetailScreen(runId: Long, onBack: () -> Unit) {
@@ -161,14 +163,21 @@ private fun DetailBody(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Text(
-                listOfNotNull(
-                    "${format.timeOfDay(run.startTime)} – ${format.timeOfDay(run.endTime)}",
-                    run.schedule.takeIf { name != null },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    listOfNotNull(
+                        "${format.timeOfDay(run.startTime)} – ${format.timeOfDay(run.endTime)}",
+                        run.schedule.takeIf { name != null },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (run.isDemo) Tag(stringResource(R.string.demo_badge), LocalAccents.current.warning)
+            }
             if (weather != null) WeatherLine(weather, format)
         }
 
