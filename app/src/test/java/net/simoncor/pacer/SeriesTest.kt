@@ -1,6 +1,7 @@
 package net.simoncor.pacer
 
 import net.simoncor.pacer.domain.Formatter
+import net.simoncor.pacer.domain.Geo
 import net.simoncor.pacer.domain.LatLon
 import net.simoncor.pacer.domain.RunSeries
 import net.simoncor.pacer.domain.Sample
@@ -16,8 +17,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SeriesTest {
-    private fun point(second: Int, segment: Int = 0, speed: Float = 3f, altitude: Double? = 5.0) =
-        TrackPoint(second * 1000L, LatLon(52.0, 5.0), 5f, speed, segment, altitude, 170f)
+    private fun point(
+        second: Int,
+        segment: Int = 0,
+        speed: Float = 3f,
+        altitude: Double? = 5.0,
+        metres: Double = second * speed.toDouble(),
+    ) = TrackPoint(second * 1000L, Geo.offset(LatLon(52.0, 5.0), metres, 0.0), 5f, speed, segment, altitude, 170f)
 
     private fun segment(index: Int, type: SegmentType) = Segment(index, type, 0, 0, 0.0, auto = true)
 
@@ -26,8 +32,37 @@ class SeriesTest {
         val points = (1..60).map { point(it) }
         val pace = RunSeries.pace(points, listOf(segment(0, SegmentType.RUN)), 1000.0)
         assertEquals(60, pace.size)
-        pace.forEach { assertEquals(1000.0 / 3, it.value!!, 1e-6) }
-        assertEquals(10.8, RunSeries.speed(points, 1000.0).last().value!!, 1e-6)
+        pace.forEach { assertEquals(1000.0 / 3, it.value!!, 1e-3) }
+        assertEquals(10.8, RunSeries.speed(points, 1000.0).last().value!!, 1e-3)
+    }
+
+    @Test
+    fun theDistanceCountsNotTheReportedSpeed() {
+        // The receiver says 2.4 m/s, the positions 2.75.
+        val points = (1..60).map { point(it, speed = 2.4f, metres = it * 2.75) }
+        RunSeries.speed(points, 1000.0).forEach { assertEquals(9.9, it.value!!, 1e-3) }
+        val pace = RunSeries.pace(points, listOf(segment(0, SegmentType.RUN)), 1000.0)
+        pace.forEach { assertEquals(1000 / 2.75, it.value!!, 1e-3) }
+    }
+
+    @Test
+    fun aChangeOfSpeedShowsWhenItHappens() {
+        val points = (0..120).map { point(it, metres = if (it <= 60) it * 2.0 else 120 + (it - 60) * 4.0) }
+        val speed = RunSeries.speed(points, 3600.0)
+        assertEquals(2.0, RunSeries.valueAt(speed, 50_000)!!, 1e-3)
+        assertEquals(3.0, RunSeries.valueAt(speed, 60_000)!!, 1e-3)
+        assertEquals(4.0, RunSeries.valueAt(speed, 70_000)!!, 1e-3)
+    }
+
+    @Test
+    fun aShortStopIsADip() {
+        // Standing still for 8 s keeps no points; the break only has the seconds of speeding up again.
+        val points = (1..30).map { point(it) } +
+            (38..40).map { point(it, segment = 1, metres = 90 + (it - 37) * 3.0) } +
+            (41..70).map { point(it, segment = 2, metres = 99 + (it - 40) * 3.0) }
+        val stop = RunSeries.speed(points, 3600.0).filter { it.time in 31_000L..40_000L }
+        assertEquals(3, stop.size)
+        stop.forEach { assertEquals(0.9, it.value!!, 1e-3) }
     }
 
     @Test
@@ -56,7 +91,7 @@ class SeriesTest {
     fun aWalkIsNotInThePaceAndDoesNotBlurIntoIt() {
         val points = (1..60).map { point(it) } + (61..120).map { point(it, segment = 1, speed = 1.3f) }
         val pace = RunSeries.pace(points, listOf(segment(0, SegmentType.RUN), segment(1, SegmentType.WALK)), 1000.0)
-        assertEquals(1000.0 / 3, pace.last { it.time <= 60_000 }.value!!, 1e-6)
+        assertEquals(1000.0 / 3, pace.last { it.time <= 60_000 }.value!!, 1e-3)
         assertTrue(pace.filter { it.time > 60_000 }.all { it.value == null })
     }
 

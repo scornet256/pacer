@@ -6,17 +6,62 @@ data class Sample(val time: Long, val value: Double?)
 object RunSeries {
     /**
      * Running pace in seconds per unit, smoothed over [windowMs]; null while not running.
-     * Raw 1 s GPS speed is too jumpy to read, 20 s is what most watches show.
+     * One second of GPS is too jumpy to read, 20 s is what most watches show.
      */
     fun pace(points: List<TrackPoint>, segments: List<Segment>, unitM: Double, windowMs: Long = 20_000): List<Sample> {
         val running = segments.filter { it.type == SegmentType.RUN }.map { it.index }.toSet()
-        return smoothed(points, windowMs, { it.speedMps.toDouble() }) { point, speed ->
+        return moving(points, windowMs) { point, speed ->
             if (point.segmentIndex !in running || speed < 0.5) null else unitM / speed
         }
     }
 
     fun speed(points: List<TrackPoint>, unitM: Double, windowMs: Long = 20_000): List<Sample> =
-        smoothed(points, windowMs, { it.speedMps.toDouble() }) { _, speed -> speed * 3600 / unitM }
+        moving(points, windowMs) { _, speed -> speed * 3600 / unitM }
+
+    /**
+     * Metres per second from the distance covered in the [windowMs] around each point, so the graphs agree with the
+     * distance, the average and the splits. The speed the receiver reports can be more than 10% off. The window stays
+     * within one segment, from the last point before it as the distance of a segment does, and does not cross a gap. A
+     * point on its own only has the reported speed.
+     */
+    private fun moving(
+        points: List<TrackPoint>,
+        windowMs: Long,
+        convert: (TrackPoint, Double) -> Double?,
+    ): List<Sample> {
+        val metres = DoubleArray(points.size)
+        // The first point the window of each point may use.
+        val first = IntArray(points.size)
+        for (i in 1 until points.size) {
+            val a = points[i - 1]
+            val b = points[i]
+            metres[i] = metres[i - 1] + Geo.distanceM(a.position, b.position)
+            first[i] = when {
+                gap(a, b) != null -> i
+                a.segmentIndex != b.segmentIndex -> i - 1
+                else -> first[i - 1]
+            }
+        }
+        val half = windowMs / 2
+        val out = ArrayList<Sample>(points.size)
+        var from = 0
+        var to = 0
+        points.forEachIndexed { i, p ->
+            // The point before is always in it: after standing still it can be longer ago than the window.
+            while (from < first[i] || (from < i - 1 && p.time - points[from].time > half)) from++
+            to = maxOf(to, i)
+            while (to < points.lastIndex) {
+                val next = points[to + 1]
+                if (next.segmentIndex != p.segmentIndex || first[to + 1] != first[i] || next.time - p.time > half) break
+                to++
+            }
+            val millis = points[to].time - points[from].time
+            val speed = if (millis > 0) (metres[to] - metres[from]) * 1000 / millis else p.speedMps.toDouble()
+            points.getOrNull(i - 1)?.let { gap(it, p) }?.let { out += it }
+            out += Sample(p.time, convert(p, speed))
+        }
+        return out
+    }
 
     fun cadence(points: List<TrackPoint>, windowMs: Long = 10_000): List<Sample> =
         smoothed(points, windowMs, { it.cadenceSpm?.toDouble() })
@@ -29,12 +74,7 @@ object RunSeries {
      * left out. Where nothing was recorded, a null sample marks the gap: standing still keeps no points, so its whole
      * segment can be missing, and GPS can drop out.
      */
-    private fun smoothed(
-        points: List<TrackPoint>,
-        windowMs: Long,
-        value: (TrackPoint) -> Double?,
-        convert: (TrackPoint, Double) -> Double? = { _, average -> average },
-    ): List<Sample> {
+    private fun smoothed(points: List<TrackPoint>, windowMs: Long, value: (TrackPoint) -> Double?): List<Sample> {
         val known = points.mapNotNull { p -> value(p)?.let { p to it } }
         val out = ArrayList<Sample>(known.size)
         var from = 0
@@ -45,14 +85,19 @@ object RunSeries {
                 sum -= known[from].second
                 from++
             }
-            val before = known.getOrNull(i - 1)?.first
-            if (before != null && (p.time - before.time > GAP_MS || p.segmentIndex - before.segmentIndex > 1)) {
-                out += Sample((before.time + p.time) / 2, null)
-            }
-            out += Sample(p.time, convert(p, sum / (i - from + 1)))
+            known.getOrNull(i - 1)?.let { (before, _) -> gap(before, p) }?.let { out += it }
+            out += Sample(p.time, sum / (i - from + 1))
         }
         return out
     }
+
+    /** The null sample between two points when nothing was recorded there. */
+    private fun gap(before: TrackPoint, p: TrackPoint): Sample? =
+        if (p.time - before.time > GAP_MS || p.segmentIndex - before.segmentIndex > 1) {
+            Sample((before.time + p.time) / 2, null)
+        } else {
+            null
+        }
 
     /** At most [max] samples, so a long run draws quickly; a gap anywhere in a step stays a gap. */
     fun downsample(samples: List<Sample>, max: Int = 400): List<Sample> {
